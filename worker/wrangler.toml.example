@@ -1,0 +1,33 @@
+# Copy this file to `wrangler.toml` and fill in your Cloudflare resource IDs and domains.
+# Never commit `wrangler.toml` or secrets to Git.
+
+name = "static-shop-cms-worker"
+main = "src/index.ts"
+compatibility_date = "2024-12-01"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "shop-cms-db"
+database_id = "00000000-0000-0000-0000-000000000000"
+
+[[r2_buckets]]
+binding = "IMAGES"
+bucket_name = "shop-cms-images"
+
+[vars]
+# Custom domain pointing to your R2 bucket (no trailing slash)
+R2_PUBLIC_URL = "https://media.example.com"
+# Exact origin of the Admin Worker used for CSRF Origin validation
+ADMIN_ORIGIN = "https://admin.example.com"
+# Log level: debug | info | warn | error
+LOG_LEVEL = "info"
+
+# Secrets (set via `wrangler secret put <NAME>` or in `.dev.vars` locally):
+# - TOTP_SECRETS           Comma-separated Base32 secrets from `scripts/gen-totp.mjs`
+# - JWT_SECRET             Long random string (e.g., 32+ bytes hex/base64)
+# - BUILD_API_KEY          Shared secret matching `BUILD_API_KEY` on Cloudflare Pages
+# - PAGES_DEPLOY_HOOK_URL  Deploy Hook URL from Cloudflare Pages settings

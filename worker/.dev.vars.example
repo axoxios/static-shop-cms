@@ -1,0 +1,11 @@
+# Copy this file to `.dev.vars` for local `wrangler dev`.
+# Auth is strictly FAIL-CLOSED: TOTP_SECRETS and JWT_SECRET are REQUIRED even in local dev.
+# Generate TOTP secrets with: node ../scripts/gen-totp.mjs
+
+TOTP_SECRETS=JBSWY3DPEHPK3PXP
+JWT_SECRET=replace-with-a-random-string-at-least-32-chars-long
+BUILD_API_KEY=replace-with-local-build-api-key
+PAGES_DEPLOY_HOOK_URL=https://api.cloudflare.com/client/v4/pages/webhooks/deploy_hooks/replace-me
+ADMIN_ORIGIN=http://127.0.0.1:8787
+R2_PUBLIC_URL=http://127.0.0.1:8787/r2-local
+LOG_LEVEL=debug

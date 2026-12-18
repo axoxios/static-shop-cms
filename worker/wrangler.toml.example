@@ -1,0 +1,21 @@
+name = "static-shop-cms-worker"
+main = "src/index.ts"
+compatibility_date = "2024-12-01"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "shop-cms-db"
+database_id = "00000000-0000-0000-0000-000000000000"
+
+[[r2_buckets]]
+binding = "IMAGES"
+bucket_name = "shop-cms-images"
+
+[vars]
+R2_PUBLIC_URL = "https://media.example.com"
+ADMIN_ORIGIN = "https://admin.example.com"
+LOG_LEVEL = "info"

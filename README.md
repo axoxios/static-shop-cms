@@ -1,123 +1,74 @@
 # Static Shop CMS
 
-Hệ thống giới thiệu sản phẩm tĩnh kiểu Shopee chạy trên **Cloudflare Free Tier**:
-- **`worker/`**: Cloudflare Worker (Hono + D1 + R2 + Static Assets Admin dùng Alpine.js vendored)
-- **`storefront/`**: Website tĩnh **Astro** deploy lên Cloudflare Pages
-- **`scripts/`**: Script CLI local sinh secret 2FA TOTP & mã QR trong terminal
+Hệ thống giới thiệu sản phẩm tĩnh (`< 50` SP) chạy trên Cloudflare Free Tier: **Astro + Cloudflare Pages**,
+quản trị qua **Hono Worker + D1 + R2** với Alpine.js vendored (không phụ thuộc CDN).
 
-Xem toàn bộ các quyết định kiến trúc & nghiệp vụ đã khóa tại [`DECISIONS.md`](./DECISIONS.md).
+**Không có:** giỏ hàng, liên hệ, lịch sử giá. Chỉ xem sản phẩm và nút Chia sẻ.
 
-## Cấu trúc dự án
+## Kiến trúc tóm tắt
+
+```mermaid
+flowchart LR
+  Admin["Admin UI (/admin/)"] --> Worker["Hono Worker (/api/*)"]
+  Worker --> D1["Cloudflare D1 (Draft + Snapshot)"]
+  Worker --> R2["Cloudflare R2 (Ảnh tĩnh)"]
+  Worker --> Hook["Pages Deploy Hook"]
+  Hook --> Build["Astro Build (GET /api/build/catalog)"]
+  Build --> Pages["Cloudflare Pages (HTML tĩnh)"]
+  R2 -.-> Pages
+```
+
+## Cấu trúc thư mục
 
 ```text
 static-shop-cms/
-├── DECISIONS.md
-├── CHANGELOG.md
-├── README.md
-├── scripts/
-│   ├── package.json
-│   └── gen-totp.mjs              # Sinh TOTP Base32 + QR terminal (không ghi file)
-├── worker/
-│   ├── package.json
-│   ├── tsconfig.json
-│   ├── wrangler.toml.example
-│   ├── .dev.vars.example
-│   ├── schema.sql                # D1 schema (idempotent)
-│   ├── src/
-│   │   ├── index.ts              # Hono routes, fail-closed middleware, delete guards
-│   │   ├── auth.ts               # TOTP CSV, lockout, replay guard, JWT HS256, CSRF
-│   │   ├── upload.ts             # Magic-byte validation (JPG/PNG/WebP), 5MB, R2 put
-│   │   ├── publish.ts            # Raw snapshot → Deploy Hook, retry-deploy
-│   │   ├── logger.ts             # Structured JSON logger theo LOG_LEVEL
-│   │   └── types.ts
-│   └── public/admin/
-│       ├── index.html
-│       ├── app.js
-│       ├── styles.css
-│       └── vendor/alpine.min.js  # Alpine.js vendored (không dùng CDN)
-└── storefront/
-    ├── package.json
-    ├── tsconfig.json
-    ├── astro.config.mjs
-    ├── .env.example
-    ├── public/
-    │   ├── favicon.svg
-    │   └── placeholder-product.svg
-    └── src/
-        ├── site.config.ts        # Cấu hình tên shop, SEO, logo, favicon, OG mặc định
-        ├── styles/global.css
-        ├── lib/catalog.ts        # Fetch snapshot & tính giá min / % giảm / hết hàng lúc build
-        ├── layouts/BaseLayout.astro
-        ├── components/
-        │   ├── ProductCard.astro
-        │   └── ShareButton.astro
-        └── pages/
-            ├── index.astro
-            ├── catalog.json.ts
-            ├── san-pham/[slug].astro
-            └── 404.astro
+├── storefront/            # Astro 5 static (deploy Cloudflare Pages)
+├── worker/                # Hono API, D1 schema, R2 upload, config Wrangler
+│   └── public/admin/      # Giao diện quản trị (Alpine.js vendored, served qua Static Assets)
+├── scripts/               # Công cụ CLI local (gen-totp.mjs)
+├── docs/                  # Tài liệu kỹ thuật & vận hành chi tiết
+├── DECISIONS.md           # Các quyết định kiến trúc & nghiệp vụ đã khóa
+├── CHANGELOG.md           # Lịch sử phiên bản (SemVer)
+└── README.md
 ```
 
-Mỗi thư mục (`worker/`, `storefront/`, `scripts/`) **độc lập hoàn toàn** (không dùng npm workspaces, không dùng `shared/tokens.css`, không có script prebuild).
-
-## 1. Sinh mã 2FA TOTP
+## Chạy thử local
 
 ```bash
-cd scripts
-npm install
-node gen-totp.mjs --count 1 --issuer "MyShop" --label "admin"
+cd scripts && npm install && node gen-totp.mjs --count 1 --issuer "MyShop" --label "admin"
+cd ../worker && npm install && cp wrangler.toml.example wrangler.toml && cp .dev.vars.example .dev.vars
+npm run db:init:local
+# Mở .dev.vars, điền chuỗi TOTP_SECRETS vừa sinh + JWT_SECRET + BUILD_API_KEY
+npm run dev
+# Terminal mới:
+cd ../storefront && npm install && cp .env.example .env
+# Mở .env, đặt WORKER_API_URL=http://127.0.0.1:8787 và BUILD_API_KEY trùng với worker/.dev.vars
+npm run dev
 ```
 
-Quét mã QR bằng Google Authenticator / Bitwarden / 1Password. Copy dòng CSV cuối cùng để dùng cho biến `TOTP_SECRETS`. Script không ghi bất kỳ file nào ra đĩa.
+Truy cập Admin tại `http://127.0.0.1:8787/admin/` (truy cập `/` tự redirect `302` về `/admin/`).
 
-## 2. Cấu hình & Deploy Worker (`worker/`)
+## Tài liệu
 
-```bash
-cd worker
-npm install
-cp wrangler.toml.example wrangler.toml
-cp .dev.vars.example .dev.vars
-```
+- [Kiến trúc](docs/architecture.md): luồng dữ liệu, schema, snapshot thô
+- [Cài đặt & Triển khai](docs/setup.md): Cloudflare, secret, TOTP, deploy lần đầu
+- [Xác thực & Bảo mật](docs/security.md): TOTP, JWT, đổi secret, xử lý mất thiết bị
+- [Hướng dẫn Admin](docs/admin-guide.md): sản phẩm, danh mục, ảnh, publish
+- [Sao lưu & Khôi phục](docs/backup-restore.md): export/restore D1, ảnh R2
+- [Xử lý sự cố](docs/troubleshooting.md): lỗi 503/403/429, build fail, cache OG Zalo
+- [Quyết định thiết kế](DECISIONS.md): các quyết định kiến trúc và lý do
 
-1. Tạo D1 database và R2 bucket trên Cloudflare:
-   ```bash
-   npx wrangler d1 create shop-cms-db
-   npx wrangler r2 bucket create shop-cms-images
-   ```
-   Điền `database_id` vào `worker/wrangler.toml`, gắn Custom Domain cho R2 bucket và cập nhật `R2_PUBLIC_URL`, `ADMIN_ORIGIN`, `LOG_LEVEL`.
-2. Khởi tạo schema:
-   ```bash
-   npm run db:init:local   # Dev local
-   npm run db:init:remote  # Production
-   ```
-3. Đặt secrets (fail-closed: thiếu `TOTP_SECRETS` hoặc `JWT_SECRET` thì toàn bộ route admin trả HTTP `503`):
-   ```bash
-   npx wrangler secret put TOTP_SECRETS
-   npx wrangler secret put JWT_SECRET
-   npx wrangler secret put BUILD_API_KEY
-   npx wrangler secret put PAGES_DEPLOY_HOOK_URL
-   ```
-4. Deploy:
-   ```bash
-   npm run typecheck
-   npm run deploy
-   ```
+## Cấu hình (biến môi trường & secret)
 
-Admin truy cập tại `https://<ADMIN_DOMAIN>/admin/` (truy cập `/` tự redirect `302` về `/admin/`).
-
-## 3. Cấu hình & Deploy Storefront (`storefront/`)
-
-1. Chỉnh tên shop, mô tả SEO, logo, favicon và ảnh OG mặc định trong `storefront/src/site.config.ts` và đặt ảnh trong `storefront/public/`.
-2. Trên **Cloudflare Pages**:
-   - **Root directory:** `storefront`
-   - **Build command:** `npm run build`
-   - **Output directory:** `dist`
-   - **Environment Variables:**
-     - `WORKER_API_URL`: `https://<ADMIN_DOMAIN>`
-     - `BUILD_API_KEY` *(Secret — KHÔNG có tiền tố `PUBLIC_`)*: trùng khớp với Worker
-     - `SITE_URL`: `https://<SHOP_DOMAIN>`
-3. Tạo **Deploy Hook** trong Cloudflare Pages settings và dán URL vào secret `PAGES_DEPLOY_HOOK_URL` trên Worker.
-
-## Biến `LOG_LEVEL`
-
-Hỗ trợ `debug`, `info` (mặc định), `warn`, `error`. Log được xuất dạng JSON một dòng, không bao giờ ghi secrets, cookie phiên hay URL Deploy Hook.
+| Tên biến | Nơi đặt | Bắt buộc | Mô tả |
+| --- | --- | --- | --- |
+| `TOTP_SECRETS` | Worker (Secret) | Có | Chuỗi secret Base32 phân tách dấu phẩy. Thiếu → mọi route admin trả `503` (fail-closed). |
+| `JWT_SECRET` | Worker (Secret) | Có | Khóa bí mật ký cookie phiên `HS256` (nên ≥ 32 ký tự ngẫu nhiên). |
+| `BUILD_API_KEY` | Worker (Secret) | Có | Khóa xác thực header `x-api-key` cho endpoint `GET /api/build/catalog`. |
+| `PAGES_DEPLOY_HOOK_URL` | Worker (Secret) | Có (khi publish) | URL Deploy Hook của Cloudflare Pages để trigger build mới. |
+| `R2_PUBLIC_URL` | Worker (Var) | Có | Custom Domain trỏ tới R2 bucket (không có dấu `/` ở cuối). |
+| `ADMIN_ORIGIN` | Worker (Var) | Có | Origin chính thức của Admin dùng kiểm tra CSRF (VD: `https://admin.example.com`). |
+| `LOG_LEVEL` | Worker (Var) | Không | Mức log JSON: `debug`, `info` (mặc định), `warn`, `error`. |
+| `WORKER_API_URL` | Pages (Var) | Có | URL gốc của Worker để Astro lấy catalog lúc build. |
+| `BUILD_API_KEY` | Pages (Secret) | Có | Trùng với Worker. **Không** thêm tiền tố `PUBLIC_`. |
+| `SITE_URL` | Pages (Var) | Có | Domain public của storefront để tạo `og:url` và `og:image` tuyệt đối. |

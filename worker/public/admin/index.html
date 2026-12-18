@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Quản trị cửa hàng — Static Shop CMS</title>
+    <link rel="stylesheet" href="./styles.css" />
+    <script defer src="./vendor/alpine.min.js"></script>
+    <script src="./app.js"></script>
+  </head>
+  <body x-data="adminApp()" x-init="init()">
+    <!-- Toast -->
+    <div class="toast" x-show="toast.show" x-transition :class="toast.type" x-text="toast.message"></div>
+
+    <!-- Fail-closed 503 screen -->
+    <div class="center-screen" x-show="!loading && !authConfigured" x-cloak>
+      <div class="card card-narrow">
+        <h1>Chưa cấu hình bảo mật</h1>
+        <p class="alert alert-error" x-text="authConfigError || 'Thiếu TOTP_SECRETS hoặc JWT_SECRET trên máy chủ (fail-closed).'"></p>
+        <p class="muted">
+          Hệ thống không cho phép bỏ qua xác thực. Vui lòng thiết lập <code>TOTP_SECRETS</code> và
+          <code>JWT_SECRET</code> trong <code>.dev.vars</code> (local) hoặc qua <code>wrangler secret put</code> (production).
+        </p>
+      </div>
+    </div>
+
+    <!-- Login screen -->
+    <div class="center-screen" x-show="!loading && authConfigured && !authenticated" x-cloak>
+      <div class="card card-narrow">
+        <h1>Đăng nhập Quản trị</h1>
+        <p class="muted">Nhập mã 6 chữ số từ ứng dụng Authenticator (2FA TOTP).</p>
+        <form @submit.prevent="login()">
+          <label class="field">
+            <span>Mã xác thực 2FA</span>
+            <input
+              type="text"
+              inputmode="numeric"
+              pattern="[0-9]{6}"
+              maxlength="6"
+              autocomplete="one-time-code"
+              placeholder="000000"
+              x-model="loginCode"
+              required
+            />
+          </label>
+          <p class="alert alert-error" x-show="loginError" x-text="loginError"></p>
+          <button type="submit" class="btn btn-primary btn-block" :disabled="loggingIn">
+            <span x-text="loggingIn ? 'Đang kiểm tra...' : 'Đăng nhập'"></span>
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Loading screen -->
+    <div class="center-screen" x-show="loading">
+      <p class="muted">Đang tải...</p>
+    </div>
+
+    <!-- Main Admin Workspace -->
+    <div class="shell" x-show="!loading && authConfigured && authenticated" x-cloak>
+      <header class="topbar">
+        <div class="topbar-left">
+          <strong class="brand">Quản trị cửa hàng</strong>
+          <span class="badge badge-warn" x-show="publishStatus.hasUnpublishedChanges">Có thay đổi chưa xuất bản</span>
+          <span class="badge badge-ok" x-show="!publishStatus.hasUnpublishedChanges">Đã đồng bộ</span>
+        </div>
+        <div class="topbar-right">
+          <button
+            class="btn btn-secondary"
+            x-show="publishStatus.deployStatus === 'failed'"
+            :disabled="retryingDeploy"
+            @click="retryDeploy()"
+          >
+            <span x-text="retryingDeploy ? 'Đang gọi lại...' : 'Thử lại build'"></span>
+          </button>
+          <button class="btn btn-primary" :disabled="publishing" @click="publish()">
+            <span x-text="publishing ? 'Đang xuất bản...' : 'Xuất bản'"></span>
+          </button>
+          <button class="btn btn-ghost" @click="logout()">Đăng xuất</button>
+        </div>
+      </header>
+
+      <!-- Publish status banner -->
+      <div class="status-bar" x-show="publishStatus.publishedAt || publishStatus.deployError || publishStatus.productsWithoutImages.length > 0">
+        <div class="status-line">
+          <template x-if="publishStatus.publishedAt">
+            <span class="muted">
+              Lần lưu snapshot gần nhất: <strong x-text="formatDate(publishStatus.publishedAt)"></strong>
+              · Trạng thái build: <strong x-text="deployStatusLabel(publishStatus.deployStatus)"></strong>
+            </span>
+          </template>
+          <template x-if="publishStatus.deployError">
+            <span class="text-danger" x-text="'Lỗi build: ' + publishStatus.deployError"></span>
+          </template>
+        </div>
+        <div class="alert alert-warn status-warn" x-show="publishStatus.productsWithoutImages.length > 0">
+          <strong>Lưu ý (không chặn xuất bản):</strong>
+          Có <span x-text="publishStatus.productsWithoutImages.length"></span> sản phẩm chưa có ảnh (sẽ dùng ảnh placeholder SVG):
+          <span x-text="publishStatus.productsWithoutImages.map(p => p.name).join(', ')"></span>.
+        </div>
+      </div>
+
+      <!-- Tabs -->
+      <nav class="tabs">
+        <button :class="{ active: tab === 'products' }" @click="tab = 'products'">
+          Sản phẩm (<span x-text="products.length"></span>)
+        </button>
+        <button :class="{ active: tab === 'categories' }" @click="tab = 'categories'">
+          Danh mục (<span x-text="categories.length"></span>)
+        </button>
+      </nav>
+
+      <!-- Products Tab -->
+      <main class="container" x-show="tab === 'products'">
+        <div class="toolbar">
+          <input class="search-input" type="search" placeholder="Tìm tên hoặc slug sản phẩm..." x-model="productSearch" />
+          <button class="btn btn-primary" @click="openNewProduct()">+ Thêm sản phẩm</button>
+        </div>
+
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Sản phẩm</th>
+                <th>Danh mục</th>
+                <th>Giá cơ bản</th>
+                <th>Biến thể</th>
+                <th>Trạng thái</th>
+                <th class="text-right">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody>
+              <template x-if="filteredProducts.length === 0">
+                <tr>
+                  <td colspan="6" class="empty">Chưa có sản phẩm phù hợp.</td>
+                </tr>
+              </template>
+              <template x-for="p in filteredProducts" :key="p.id">
+                <tr>
+                  <td>
+                    <div class="prod-cell">
+                      <img
+                        class="thumb"
+                        :src="p.images[0] ? p.images[0].url : placeholderSvg"
+                        alt=""
+                      />
+                      <div>
+                        <div class="prod-name" x-text="p.name"></div>
+                        <div class="muted small" x-text="'/san-pham/' + p.slug + '/'"></div>
+                      </div>
+                    </div>
+                  </td>
+                  <td x-text="categoryName(p.category_id)"></td>
+                  <td x-text="formatVnd(p.base_price)"></td>
+                  <td x-text="p.variants.length"></td>
+                  <td>
+                    <span class="badge" :class="statusClass(p.status)" x-text="statusLabel(p.status)"></span>
+                  </td>
+                  <td class="text-right actions">
+                    <button class="btn btn-sm btn-secondary" @click="openPreview(p)">Xem trước</button>
+                    <button class="btn btn-sm btn-secondary" @click="openEditProduct(p)">Sửa</button>
+                    <button class="btn btn-sm btn-danger" @click="deleteProduct(p)">Xóa</button>
+                  </td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+      </main>
+
+      <!-- Categories Tab -->
+      <main class="container" x-show="tab === 'categories'">
+        <div class="card cat-form-card">
+          <h2 x-text="editingCategoryId ? 'Sửa danh mục' : 'Thêm danh mục'"></h2>
+          <form class="inline-form" @submit.prevent="saveCategory()">
+            <input type="text" placeholder="Tên danh mục" x-model="catForm.name" required />
+            <input type="text" placeholder="Slug (tự tạo nếu để trống)" x-model="catForm.slug" />
+            <input type="number" min="0" placeholder="Thứ tự" x-model.number="catForm.sort_order" />
+            <button type="submit" class="btn btn-primary" x-text="editingCategoryId ? 'Cập nhật' : 'Thêm'"></button>
+            <button type="button" class="btn btn-ghost" x-show="editingCategoryId" @click="resetCategoryForm()">Hủy</button>
+          </form>
+        </div>
+
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Tên</th>
+                <th>Slug</th>
+                <th>Thứ tự</th>
+                <th>Số sản phẩm</th>
+                <th class="text-right">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody>
+              <template x-if="categories.length === 0">
+                <tr>
+                  <td colspan="5" class="empty">Chưa có danh mục nào.</td>
+                </tr>
+              </template>
+              <template x-for="c in categories" :key="c.id">
+                <tr>
+                  <td x-text="c.name"></td>
+                  <td class="muted" x-text="c.slug"></td>
+                  <td x-text="c.sort_order"></td>
+                  <td x-text="c.product_count ?? 0"></td>
+                  <td class="text-right actions">
+                    <button class="btn btn-sm btn-secondary" @click="editCategory(c)">Sửa</button>
+                    <button class="btn btn-sm btn-danger" @click="deleteCategory(c)">Xóa</button>
+                  </td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+      </main>
+    </div>
+
+    <!-- Product Editor Modal -->
+    <div class="modal-backdrop" x-show="productModalOpen" x-cloak>
+      <div class="modal modal-lg">
+        <div class="modal-header">
+          <h2 x-text="form.id ? 'Sửa sản phẩm' : 'Thêm sản phẩm'"></h2>
+          <button class="btn btn-ghost" @click="productModalOpen = false">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="grid-2">
+            <label class="field">
+              <span>Tên sản phẩm *</span>
+              <input type="text" x-model="form.name" placeholder="VD: Áo thun cotton unisex" />
+            </label>
+            <label class="field">
+              <span>Slug URL</span>
+              <input type="text" x-model="form.slug" placeholder="tu-dong-tao-tu-ten" />
+              <small class="text-warn" x-show="form.id && form.originalSlug && form.slug !== form.originalSlug">
+                Cảnh báo: đổi slug của sản phẩm đã xuất bản có thể làm link đã chia sẻ bị 404.
+              </small>
+            </label>
+            <label class="field">
+              <span>Danh mục</span>
+              <select x-model="form.category_id">
+                <option value="">-- Không chọn --</option>
+                <template x-for="c in categories" :key="c.id">
+                  <option :value="c.id" x-text="c.name"></option>
+                </template>
+              </select>
+            </label>
+            <label class="field">
+              <span>Trạng thái</span>
+              <select x-model="form.status">
+                <option value="active">Đang hiển thị</option>
+                <option value="out_of_stock">Hết hàng</option>
+                <option value="hidden">Ẩn khỏi bản build</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Giá cơ bản (VND)</span>
+              <input type="number" min="0" x-model.number="form.base_price" />
+            </label>
+            <label class="field">
+              <span>Giá gốc gạch ngang (tùy chọn)</span>
+              <input type="number" min="0" x-model="form.original_price" placeholder="Để trống nếu không giảm" />
+            </label>
+            <label class="field">
+              <span>Thứ tự hiển thị</span>
+              <input type="number" min="0" x-model.number="form.sort_order" />
+            </label>
+          </div>
+
+          <label class="field">
+            <span>Mô tả (văn bản thuần, giữ xuống dòng)</span>
+            <textarea rows="4" x-model="form.description" placeholder="Mô tả chi tiết sản phẩm..."></textarea>
+          </label>
+
+          <!-- Gallery -->
+          <section class="editor-section">
+            <div class="section-head">
+              <h3>Ảnh sản phẩm (Gallery)</h3>
+              <label class="btn btn-sm btn-secondary upload-btn">
+                <span x-text="uploading ? 'Đang tải...' : '+ Tải ảnh lên'"></span>
+                <input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden @change="uploadFiles($event)" :disabled="uploading" />
+              </label>
+            </div>
+            <p class="muted small">JPG/PNG/WebP tối đa 5 MB/ảnh. Ảnh đầu tiên làm ảnh bìa (khuyến nghị JPG/PNG 1200×630 cho Zalo/FB).</p>
+            <div class="gallery-list">
+              <template x-for="(img, idx) in form.images" :key="img.r2_key">
+                <div class="gallery-item">
+                  <img :src="img.url" alt="" />
+                  <div class="gallery-controls">
+                    <span class="muted small" x-text="idx === 0 ? 'Ảnh bìa' : '#' + (idx + 1)"></span>
+                    <div>
+                      <button type="button" class="btn btn-xs btn-ghost" @click="moveImage(idx, -1)" :disabled="idx === 0">↑</button>
+                      <button type="button" class="btn btn-xs btn-ghost" @click="moveImage(idx, 1)" :disabled="idx === form.images.length - 1">↓</button>
+                      <button type="button" class="btn btn-xs btn-danger" @click="removeImage(idx)">✕</button>
+                    </div>
+                  </div>
+                </div>
+              </template>
+            </div>
+          </section>
+
+          <!-- Variants -->
+          <section class="editor-section">
+            <div class="section-head">
+              <h3>Phân loại / Biến thể</h3>
+              <button type="button" class="btn btn-sm btn-secondary" @click="addVariant()">+ Thêm biến thể</button>
+            </div>
+            <template x-for="(v, idx) in form.variants" :key="idx">
+              <div class="variant-row">
+                <input type="text" placeholder="Tên (VD: Đỏ - Size M)" x-model="v.name" />
+                <input type="number" min="0" placeholder="Giá bán" x-model.number="v.price" />
+                <input type="number" min="0" placeholder="Giá gốc" x-model="v.original_price" />
+                <select x-model="v.status">
+                  <option value="active">Còn hàng</option>
+                  <option value="out_of_stock">Hết hàng</option>
+                </select>
+                <select :value="v.r2_key || ''" @change="pickVariantImage(v, $event.target.value)">
+                  <option value="">Ảnh mặc định</option>
+                  <template x-for="(img, imgIdx) in form.images" :key="img.r2_key">
+                    <option :value="img.r2_key" x-text="'Ảnh #' + (imgIdx + 1)"></option>
+                  </template>
+                </select>
+                <button type="button" class="btn btn-sm btn-danger" @click="form.variants.splice(idx, 1)">✕</button>
+              </div>
+            </template>
+          </section>
+
+          <!-- Specs -->
+          <section class="editor-section">
+            <div class="section-head">
+              <h3>Thông số kỹ thuật</h3>
+              <button type="button" class="btn btn-sm btn-secondary" @click="addSpec()">+ Thêm thông số</button>
+            </div>
+            <template x-for="(s, idx) in form.specs" :key="idx">
+              <div class="spec-row">
+                <input type="text" placeholder="Tên thông số (VD: Chất liệu)" x-model="s.label" />
+                <input type="text" placeholder="Giá trị (VD: Cotton 100%)" x-model="s.value" />
+                <button type="button" class="btn btn-sm btn-danger" @click="form.specs.splice(idx, 1)">✕</button>
+              </div>
+            </template>
+          </section>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" @click="openPreview(form)">Xem trước</button>
+          <div class="spacer"></div>
+          <button class="btn btn-ghost" @click="productModalOpen = false">Đóng</button>
+          <button class="btn btn-primary" :disabled="savingProduct" @click="saveProduct()">
+            <span x-text="savingProduct ? 'Đang lưu...' : 'Lưu nháp'"></span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Plain-text Safe Preview Modal -->
+    <div class="modal-backdrop" x-show="previewModalOpen" x-cloak>
+      <div class="modal">
+        <div class="modal-header">
+          <h2>Xem trước sản phẩm</h2>
+          <button class="btn btn-ghost" @click="previewModalOpen = false">✕</button>
+        </div>
+        <div class="modal-body" x-show="previewItem">
+          <div class="preview-layout">
+            <img
+              class="preview-img"
+              :src="previewItem && previewItem.images && previewItem.images[0] ? previewItem.images[0].url : placeholderSvg"
+              alt=""
+            />
+            <div>
+              <h3 x-text="previewItem?.name || ''"></h3>
+              <p class="preview-price" x-text="previewPriceLabel(previewItem)"></p>
+              <div class="preview-variants" x-show="previewItem?.variants?.length > 0">
+                <template x-for="(v, idx) in (previewItem?.variants || [])" :key="idx">
+                  <span class="chip" :class="{ muted: v.status === 'out_of_stock' }" x-text="v.name + (v.status === 'out_of_stock' ? ' (Hết)' : '')"></span>
+                </template>
+              </div>
+            </div>
+          </div>
+          <template x-if="previewItem?.specs?.length > 0">
+            <table class="table preview-specs">
+              <tbody>
+                <template x-for="(s, idx) in previewItem.specs" :key="idx">
+                  <tr>
+                    <th x-text="s.label"></th>
+                    <td x-text="s.value"></td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </template>
+          <p class="preview-desc" x-text="previewItem?.description || ''"></p>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

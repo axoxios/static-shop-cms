@@ -1,0 +1,28 @@
+---
+import { formatVnd, type ComputedProduct } from '../lib/catalog';
+
+interface Props {
+  product: ComputedProduct;
+}
+
+const { product } = Astro.props;
+---
+
+<a
+  href={`/san-pham/${product.slug}/`}
+  class="product-card"
+  data-product-card
+  data-id={product.id}
+>
+  <div class="card-media">
+    <img src={product.coverUrl} alt={product.name} loading="lazy" />
+    {product.maxDiscountPct > 0 && (
+      <span class="badge-discount">-{product.maxDiscountPct}%</span>
+    )}
+    {product.effectiveOutOfStock && <span class="badge-oos">Hết hàng</span>}
+  </div>
+  <div class="card-body">
+    <h3 class="card-title">{product.name}</h3>
+    <div class="card-price">Giá từ {formatVnd(product.displayMinPrice)}</div>
+  </div>
+</a>

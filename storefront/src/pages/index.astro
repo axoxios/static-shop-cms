@@ -1,0 +1,120 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import ProductCard from '../components/ProductCard.astro';
+import { getCatalog } from '../lib/catalog';
+
+const catalog = await getCatalog();
+---
+
+<BaseLayout showSearch={true} canonicalPath="/">
+  <div class="filter-bar">
+    <div class="chips" id="category-chips">
+      <button type="button" class="chip active" data-category="">Tất cả</button>
+      {
+        catalog.categories.map((cat) => (
+          <button type="button" class="chip" data-category={cat.id}>
+            {cat.name}
+          </button>
+        ))
+      }
+    </div>
+
+    <select id="sort-select" class="sort-select" aria-label="Sắp xếp sản phẩm">
+      <option value="newest">Mới nhất</option>
+      <option value="price_asc">Giá thấp → cao</option>
+      <option value="price_desc">Giá cao → thấp</option>
+    </select>
+  </div>
+
+  <div class="product-grid" id="product-grid">
+    {catalog.products.map((product) => <ProductCard product={product} />)}
+  </div>
+
+  <div class="empty-state" id="empty-state" hidden={catalog.products.length > 0}>
+    Không tìm thấy sản phẩm phù hợp.
+  </div>
+
+  <script>
+    interface CatalogItem {
+      id: string;
+      name: string;
+      category_id: string | null;
+      displayMinPrice: number;
+      sort_order: number;
+      updated_at: string;
+    }
+
+    function normalizeVi(text: string): string {
+      return text
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[đĐ]/g, 'd')
+        .toLowerCase();
+    }
+
+    const searchInput = document.getElementById('search-input') as HTMLInputElement | null;
+    const sortSelect = document.getElementById('sort-select') as HTMLSelectElement | null;
+    const chipButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('#category-chips .chip'));
+    const grid = document.getElementById('product-grid');
+    const emptyState = document.getElementById('empty-state');
+
+    let selectedCategory = '';
+    let items: CatalogItem[] = [];
+    const cardMap = new Map<string, HTMLElement>();
+
+    document.querySelectorAll<HTMLElement>('[data-product-card]').forEach((el) => {
+      if (el.dataset.id) cardMap.set(el.dataset.id, el);
+    });
+
+    function applyFilters() {
+      if (!grid || !emptyState) return;
+      const query = normalizeVi((searchInput?.value || '').trim());
+      const sort = sortSelect?.value || 'newest';
+
+      const filtered = items.filter((item) => {
+        if (selectedCategory && item.category_id !== selectedCategory) return false;
+        if (query && !normalizeVi(item.name).includes(query)) return false;
+        return true;
+      });
+
+      // Out-of-stock products are intentionally NOT pushed to the bottom (DECISIONS.md N2)
+      filtered.sort((a, b) => {
+        if (sort === 'price_asc') return a.displayMinPrice - b.displayMinPrice;
+        if (sort === 'price_desc') return b.displayMinPrice - a.displayMinPrice;
+        if (a.sort_order !== b.sort_order) return a.sort_order - b.sort_order;
+        return b.updated_at.localeCompare(a.updated_at);
+      });
+
+      // Re-order & toggle visibility without syncing to URL query string (DECISIONS.md N6)
+      const visibleIds = new Set(filtered.map((i) => i.id));
+      for (const [id, el] of cardMap.entries()) {
+        el.hidden = !visibleIds.has(id);
+      }
+      for (const item of filtered) {
+        const el = cardMap.get(item.id);
+        if (el) grid.appendChild(el);
+      }
+
+      emptyState.hidden = filtered.length > 0;
+    }
+
+    chipButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        selectedCategory = btn.dataset.category || '';
+        chipButtons.forEach((b) => b.classList.toggle('active', b === btn));
+        applyFilters();
+      });
+    });
+
+    searchInput?.addEventListener('input', applyFilters);
+    sortSelect?.addEventListener('change', applyFilters);
+
+    fetch('/catalog.json')
+      .then((res) => res.json())
+      .then((data) => {
+        items = Array.isArray(data.products) ? data.products : [];
+        applyFilters();
+      })
+      .catch(() => {});
+  </script>
+</BaseLayout>

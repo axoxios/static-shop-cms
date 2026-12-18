@@ -1,0 +1,206 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import ShareButton from '../../components/ShareButton.astro';
+import { formatVnd, getCatalog, PLACEHOLDER_IMAGE, type ComputedProduct } from '../../lib/catalog';
+
+export async function getStaticPaths() {
+  const catalog = await getCatalog();
+  return catalog.products.map((product) => ({
+    params: { slug: product.slug },
+    props: { product },
+  }));
+}
+
+interface Props {
+  product: ComputedProduct;
+}
+
+const { product } = Astro.props;
+const gallery = product.images.length > 0 ? product.images.map((i) => i.url) : [PLACEHOLDER_IMAGE];
+
+// Auto-select first active variant; fallback to first variant if all out of stock
+const initialVariant =
+  product.variants.find((v) => v.status === 'active') ?? product.variants[0] ?? null;
+
+const initialPrice = initialVariant ? initialVariant.price : product.base_price;
+const initialOriginalPrice = initialVariant ? initialVariant.original_price : product.original_price;
+const initialDiscount =
+  initialOriginalPrice && initialOriginalPrice > initialPrice
+    ? Math.round(((initialOriginalPrice - initialPrice) / initialOriginalPrice) * 100)
+    : 0;
+const initialImage = initialVariant?.image_url || gallery[0];
+const metaDescription = product.description
+  ? product.description.replace(/\s+/g, ' ').trim().slice(0, 160)
+  : `${product.name} - Giá từ ${formatVnd(product.displayMinPrice)}`;
+---
+
+<BaseLayout
+  title={product.name}
+  description={metaDescription}
+  ogImage={product.coverUrl}
+  ogType="product"
+  canonicalPath={`/san-pham/${product.slug}/`}
+>
+  <nav class="breadcrumb">
+    <a href="/">Trang chủ</a>
+    {product.categoryName && (
+      <>
+        {' / '}
+        <span>{product.categoryName}</span>
+      </>
+    )}
+    {' / '}
+    <span>{product.name}</span>
+  </nav>
+
+  <article class="detail-card">
+    <div>
+      <img id="main-image" src={initialImage} alt={product.name} class="main-image" />
+      {gallery.length > 1 && (
+        <div class="thumb-strip" id="thumb-strip">
+          {gallery.map((url, idx) => (
+            <button
+              type="button"
+              class={`thumb-btn ${url === initialImage ? 'active' : ''}`}
+              data-thumb-url={url}
+              aria-label={`Ảnh ${idx + 1}`}
+            >
+              <img src={url} alt={`${product.name} - ảnh ${idx + 1}`} loading="lazy" />
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+
+    <div>
+      <h1 class="detail-title">{product.name}</h1>
+
+      <div class="price-box">
+        <span class="price-current" id="price-current">{formatVnd(initialPrice)}</span>
+        <span
+          class="price-original"
+          id="price-original"
+          hidden={!(initialOriginalPrice && initialOriginalPrice > initialPrice)}
+        >
+          {initialOriginalPrice ? formatVnd(initialOriginalPrice) : ''}
+        </span>
+        <span class="price-badge" id="price-badge" hidden={initialDiscount <= 0}>
+          -{initialDiscount}%
+        </span>
+        {product.effectiveOutOfStock && <span class="badge-oos" style="position:static">Hết hàng</span>}
+      </div>
+
+      {product.variants.length > 0 && (
+        <div class="variant-section">
+          <div class="variant-label">Phân loại</div>
+          <div class="variant-list" id="variant-list">
+            {product.variants.map((v) => {
+              const isSelected = initialVariant?.id === v.id;
+              return (
+                <button
+                  type="button"
+                  class={`variant-btn ${isSelected ? 'active' : ''} ${v.status === 'out_of_stock' ? 'oos' : ''}`}
+                  data-variant-id={v.id}
+                  data-price={v.price}
+                  data-original-price={v.original_price ?? ''}
+                  data-image-url={v.image_url ?? ''}
+                  data-status={v.status}
+                >
+                  {v.name}
+                  {v.status === 'out_of_stock' ? ' (Hết hàng)' : ''}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      <ShareButton title={product.name} />
+    </div>
+  </article>
+
+  {product.specs.length > 0 && (
+    <section class="section-card">
+      <h2>Thông số kỹ thuật</h2>
+      <table class="specs-table">
+        <tbody>
+          {product.specs.map((s) => (
+            <tr>
+              <th>{s.label}</th>
+              <td>{s.value}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  )}
+
+  {product.description && (
+    <section class="section-card">
+      <h2>Mô tả sản phẩm</h2>
+      <p class="description-text">{product.description}</p>
+    </section>
+  )}
+
+  <script>
+    const mainImg = document.getElementById('main-image') as HTMLImageElement | null;
+    const thumbBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-thumb-url]'));
+    const variantBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-variant-id]'));
+    const priceCurrent = document.getElementById('price-current');
+    const priceOriginal = document.getElementById('price-original');
+    const priceBadge = document.getElementById('price-badge');
+
+    function formatVnd(amount: number): string {
+      return `${Math.round(amount).toLocaleString('vi-VN')}₫`;
+    }
+
+    function setMainImage(url: string) {
+      if (!mainImg || !url) return;
+      mainImg.src = url;
+      thumbBtns.forEach((b) => b.classList.toggle('active', b.dataset.thumbUrl === url));
+    }
+
+    thumbBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (btn.dataset.thumbUrl) setMainImage(btn.dataset.thumbUrl);
+      });
+    });
+
+    variantBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        variantBtns.forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+
+        const price = Number(btn.dataset.price || '0');
+        const originalRaw = btn.dataset.originalPrice;
+        const original = originalRaw ? Number(originalRaw) : null;
+        const discount =
+          original && original > price && original > 0
+            ? Math.round(((original - price) / original) * 100)
+            : 0;
+
+        if (priceCurrent) priceCurrent.textContent = formatVnd(price);
+        if (priceOriginal) {
+          if (original && original > price) {
+            priceOriginal.textContent = formatVnd(original);
+            priceOriginal.hidden = false;
+          } else {
+            priceOriginal.hidden = true;
+          }
+        }
+        if (priceBadge) {
+          if (discount > 0) {
+            priceBadge.textContent = `-${discount}%`;
+            priceBadge.hidden = false;
+          } else {
+            priceBadge.hidden = true;
+          }
+        }
+
+        if (btn.dataset.imageUrl) {
+          setMainImage(btn.dataset.imageUrl);
+        }
+      });
+    });
+  </script>
+</BaseLayout>

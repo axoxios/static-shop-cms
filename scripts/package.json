@@ -1,0 +1,13 @@
+{
+  "name": "static-shop-cms-scripts",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "gen-totp": "node gen-totp.mjs"
+  },
+  "dependencies": {
+    "otpauth": "^9.3.6",
+    "qrcode-terminal": "^0.12.0"
+  }
+}

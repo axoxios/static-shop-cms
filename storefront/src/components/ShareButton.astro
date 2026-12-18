@@ -1,0 +1,67 @@
+---
+interface Props {
+  title: string;
+}
+
+const { title } = Astro.props;
+---
+
+<div class="share-widget">
+  <button type="button" class="share-btn" data-share-btn data-share-title={title}>
+    Chia sẻ sản phẩm
+  </button>
+  <div class="toast" data-share-toast hidden>Đã sao chép liên kết</div>
+</div>
+
+<script>
+  async function copyLink(url: string): Promise<boolean> {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(url);
+      return true;
+    }
+    const input = document.createElement('textarea');
+    input.value = url;
+    input.style.position = 'fixed';
+    input.style.opacity = '0';
+    document.body.appendChild(input);
+    input.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(input);
+    return ok;
+  }
+
+  document.querySelectorAll<HTMLElement>('.share-widget').forEach((widget) => {
+    const btn = widget.querySelector<HTMLButtonElement>('[data-share-btn]');
+    const toast = widget.querySelector<HTMLElement>('[data-share-toast]');
+    let toastTimer: number | undefined;
+
+    function showToast(message: string) {
+      if (!toast) return;
+      toast.textContent = message;
+      toast.hidden = false;
+      if (toastTimer) window.clearTimeout(toastTimer);
+      toastTimer = window.setTimeout(() => {
+        toast.hidden = true;
+      }, 2500);
+    }
+
+    btn?.addEventListener('click', async () => {
+      const url = window.location.href;
+      const title = btn.dataset.shareTitle || document.title;
+      if (navigator.share) {
+        try {
+          await navigator.share({ title, url });
+          return;
+        } catch (err) {
+          if (err instanceof DOMException && err.name === 'AbortError') return;
+        }
+      }
+      try {
+        const ok = await copyLink(url);
+        showToast(ok ? 'Đã sao chép liên kết' : 'Không thể sao chép liên kết');
+      } catch {
+        showToast('Không thể sao chép liên kết');
+      }
+    });
+  });
+</script>

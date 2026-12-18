@@ -37,17 +37,35 @@ function slugify(input: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
-function asNonNegativeInt(value: unknown, fallback = 0): number {
+function parseNonNegativeInt(value: unknown, fieldName: string): { ok: true; value: number } | { ok: false; error: string } {
   const n = Number(value);
-  if (!Number.isFinite(n) || n < 0) return fallback;
-  return Math.round(n);
+  if (value === '' || value === null || value === undefined || !Number.isFinite(n) || n < 0) {
+    return { ok: false, error: `${fieldName} phải là số không âm hợp lệ.` };
+  }
+  return { ok: true, value: Math.round(n) };
 }
 
-function asNullableNonNegativeInt(value: unknown): number | null {
-  if (value === null || value === undefined || value === '') return null;
+function parseNullableNonNegativeInt(
+  value: unknown,
+  fieldName: string
+): { ok: true; value: number | null } | { ok: false; error: string } {
+  if (value === null || value === undefined || value === '') {
+    return { ok: true, value: null };
+  }
   const n = Number(value);
-  if (!Number.isFinite(n) || n < 0) return null;
-  return Math.round(n);
+  if (!Number.isFinite(n) || n < 0) {
+    return { ok: false, error: `${fieldName} phải là số không âm hợp lệ.` };
+  }
+  return { ok: true, value: Math.round(n) };
+}
+
+function isValidR2ImageRef(env: Env, r2Key: string, url: string): boolean {
+  if (!r2Key.startsWith('products/')) return false;
+  const baseUrl = (env.R2_PUBLIC_URL ?? '').trim().replace(/\/+$/g, '');
+  if (baseUrl) {
+    return url.startsWith(`${baseUrl}/`);
+  }
+  return url.startsWith('https://') || url.startsWith('http://');
 }
 
 function isProductStatus(value: unknown): value is ProductStatus {
@@ -111,6 +129,17 @@ async function loadProductsFull(env: Env, singleId?: string): Promise<ProductFul
     variants: varsByProd.get(p.id) ?? [],
   }));
 }
+
+// Global error handler for structured JSON logging
+app.onError((err, c) => {
+  const logger = createLogger(c.env.LOG_LEVEL);
+  logger.error('unhandled_error', {
+    path: c.req.path,
+    method: c.req.method,
+    error: err instanceof Error ? err.message : String(err),
+  });
+  return c.json({ error: 'Đã xảy ra lỗi hệ thống. Vui lòng thử lại.' }, 500);
+});
 
 // Security headers for API responses
 app.use('/api/*', async (c, next) => {
@@ -176,11 +205,19 @@ app.post('/api/auth/login', async (c) => {
     return c.json({ error: configError }, 503);
   }
 
+  if (!isValidAdminOrigin(c)) {
+    logger.warn('csrf_origin_rejected', {
+      path: c.req.path,
+      origin: c.req.header('origin') ?? '(missing)',
+    });
+    return c.json({ error: 'Nguồn yêu cầu không hợp lệ.' }, 403);
+  }
+
   let body: { code?: string } = {};
   try {
     body = await c.req.json();
   } catch {
-    return c.json({ error: 'JSON body không hợp lệ.' }, 400);
+    return c.json({ error: 'Dữ liệu gửi lên không hợp lệ.' }, 400);
   }
 
   const result = await verifyTotpCode(c.env, String(body.code ?? ''));
@@ -189,13 +226,21 @@ app.post('/api/auth/login', async (c) => {
     return c.json({ error: result.error }, result.status);
   }
 
-  const token = await signSessionJwt(c.env.JWT_SECRET!);
+  const token = await signSessionJwt(c.env.JWT_SECRET!.trim());
   setSessionCookie(c, token);
-  logger.info('auth_login_success');
+  logger.info('auth_login_success', { secretIndex: result.secretIndex });
   return c.json({ authenticated: true });
 });
 
 app.post('/api/auth/logout', (c) => {
+  const logger = createLogger(c.env.LOG_LEVEL);
+  if (!isValidAdminOrigin(c)) {
+    logger.warn('csrf_origin_rejected', {
+      path: c.req.path,
+      origin: c.req.header('origin') ?? '(missing)',
+    });
+    return c.json({ error: 'Nguồn yêu cầu không hợp lệ.' }, 403);
+  }
   clearSessionCookie(c);
   return c.json({ authenticated: false });
 });
@@ -211,7 +256,7 @@ app.use('/api/admin/*', async (c, next) => {
 
   const authenticated = await isAuthenticatedRequest(c);
   if (!authenticated) {
-    return c.json({ error: 'Vui lòng đăng nhập 2FA.' }, 401);
+    return c.json({ error: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.' }, 401);
   }
 
   const method = c.req.method.toUpperCase();
@@ -221,7 +266,7 @@ app.use('/api/admin/*', async (c, next) => {
         path: c.req.path,
         origin: c.req.header('origin') ?? '(missing)',
       });
-      return c.json({ error: 'Origin không hợp lệ.' }, 403);
+      return c.json({ error: 'Nguồn yêu cầu không hợp lệ.' }, 403);
     }
   }
 
@@ -243,7 +288,7 @@ app.post('/api/admin/categories', async (c) => {
   try {
     body = await c.req.json();
   } catch {
-    return c.json({ error: 'JSON body không hợp lệ.' }, 400);
+    return c.json({ error: 'Dữ liệu gửi lên không hợp lệ.' }, 400);
   }
 
   const name = String(body.name ?? '').trim();
@@ -251,8 +296,13 @@ app.post('/api/admin/categories', async (c) => {
   const slug = slugify(String(body.slug ?? '') || name);
   if (!slug) return c.json({ error: 'Slug danh mục không hợp lệ.' }, 400);
 
+  const sortOrderRes =
+    body.sort_order === undefined
+      ? { ok: true as const, value: 0 }
+      : parseNonNegativeInt(body.sort_order, 'Thứ tự danh mục');
+  if (!sortOrderRes.ok) return c.json({ error: sortOrderRes.error }, 400);
+
   const id = crypto.randomUUID();
-  const sortOrder = asNonNegativeInt(body.sort_order, 0);
 
   try {
     await c.env.DB.batch([
@@ -260,7 +310,7 @@ app.post('/api/admin/categories', async (c) => {
         id,
         name,
         slug,
-        sortOrder
+        sortOrderRes.value
       ),
       await bumpDraftRevisionStmt(c.env),
     ]);
@@ -285,21 +335,26 @@ app.put('/api/admin/categories/:id', async (c) => {
   try {
     body = await c.req.json();
   } catch {
-    return c.json({ error: 'JSON body không hợp lệ.' }, 400);
+    return c.json({ error: 'Dữ liệu gửi lên không hợp lệ.' }, 400);
   }
 
   const name = String(body.name ?? existing.name).trim();
   if (!name) return c.json({ error: 'Tên danh mục không được để trống.' }, 400);
   const slug = slugify(String(body.slug ?? existing.slug));
   if (!slug) return c.json({ error: 'Slug danh mục không hợp lệ.' }, 400);
-  const sortOrder = asNonNegativeInt(body.sort_order ?? existing.sort_order, 0);
+
+  const sortOrderRes =
+    body.sort_order === undefined
+      ? { ok: true as const, value: existing.sort_order }
+      : parseNonNegativeInt(body.sort_order, 'Thứ tự danh mục');
+  if (!sortOrderRes.ok) return c.json({ error: sortOrderRes.error }, 400);
 
   try {
     await c.env.DB.batch([
       c.env.DB.prepare(`UPDATE categories SET name = ?, slug = ?, sort_order = ? WHERE id = ?`).bind(
         name,
         slug,
-        sortOrder,
+        sortOrderRes.value,
         id
       ),
       await bumpDraftRevisionStmt(c.env),
@@ -330,10 +385,18 @@ app.delete('/api/admin/categories/:id', async (c) => {
   const existing = await c.env.DB.prepare(`SELECT id FROM categories WHERE id = ?`).bind(id).first();
   if (!existing) return c.json({ error: 'Không tìm thấy danh mục.' }, 404);
 
-  await c.env.DB.batch([
-    c.env.DB.prepare(`DELETE FROM categories WHERE id = ?`).bind(id),
-    await bumpDraftRevisionStmt(c.env),
-  ]);
+  try {
+    await c.env.DB.batch([
+      c.env.DB.prepare(`DELETE FROM categories WHERE id = ?`).bind(id),
+      await bumpDraftRevisionStmt(c.env),
+    ]);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : '';
+    if (msg.includes('FOREIGN KEY')) {
+      return c.json({ error: 'Danh mục đang được sản phẩm sử dụng, không thể xóa.' }, 409);
+    }
+    throw err;
+  }
 
   return c.json({ deleted: true });
 });
@@ -400,19 +463,59 @@ async function writeProductTransaction(
     if (!cat) return { status: 400, error: 'Danh mục không tồn tại.' };
   }
 
-  const basePrice = asNonNegativeInt(body.base_price ?? existing?.base_price ?? 0, 0);
-  const originalPrice =
+  const basePriceRes =
+    body.base_price === undefined
+      ? { ok: true as const, value: existing?.base_price ?? 0 }
+      : parseNonNegativeInt(body.base_price, 'Giá cơ bản');
+  if (!basePriceRes.ok) return { status: 400, error: basePriceRes.error };
+
+  const originalPriceRes =
     body.original_price === undefined
-      ? (existing?.original_price ?? null)
-      : asNullableNonNegativeInt(body.original_price);
+      ? { ok: true as const, value: existing?.original_price ?? null }
+      : parseNullableNonNegativeInt(body.original_price, 'Giá gốc');
+  if (!originalPriceRes.ok) return { status: 400, error: originalPriceRes.error };
+
+  const sortOrderRes =
+    body.sort_order === undefined
+      ? { ok: true as const, value: existing?.sort_order ?? 0 }
+      : parseNonNegativeInt(body.sort_order, 'Thứ tự hiển thị');
+  if (!sortOrderRes.ok) return { status: 400, error: sortOrderRes.error };
+
   const description = String(body.description ?? existing?.description ?? '');
   const status: ProductStatus = isProductStatus(body.status) ? body.status : (existing?.status ?? 'active');
-  const sortOrder = asNonNegativeInt(body.sort_order ?? existing?.sort_order ?? 0, 0);
   const updatedAt = new Date().toISOString();
 
   const images = Array.isArray(body.images) ? body.images : undefined;
   const specs = Array.isArray(body.specs) ? body.specs : undefined;
   const variants = Array.isArray(body.variants) ? body.variants : undefined;
+
+  // Validate image URLs/keys match R2_PUBLIC_URL & products/ prefix
+  if (images !== undefined) {
+    for (const img of images) {
+      if (!img.r2_key || !img.url || !isValidR2ImageRef(env, String(img.r2_key), String(img.url))) {
+        return { status: 400, error: 'Đường dẫn ảnh sản phẩm không hợp lệ.' };
+      }
+    }
+  }
+
+  // Validate variants strictly (no silent coercion to 0₫)
+  if (variants !== undefined) {
+    for (const v of variants) {
+      if (!String(v.name ?? '').trim()) {
+        return { status: 400, error: 'Tên biến thể không được để trống.' };
+      }
+      const vp = parseNonNegativeInt(v.price, `Giá biến thể "${String(v.name).trim()}"`);
+      if (!vp.ok) return { status: 400, error: vp.error };
+      const vop = parseNullableNonNegativeInt(v.original_price, `Giá gốc biến thể "${String(v.name).trim()}"`);
+      if (!vop.ok) return { status: 400, error: vop.error };
+      if ((v.r2_key && !v.image_url) || (!v.r2_key && v.image_url)) {
+        return { status: 400, error: `Ảnh biến thể "${String(v.name).trim()}" không hợp lệ.` };
+      }
+      if (v.r2_key && v.image_url && !isValidR2ImageRef(env, String(v.r2_key), String(v.image_url))) {
+        return { status: 400, error: `Đường dẫn ảnh biến thể "${String(v.name).trim()}" không hợp lệ.` };
+      }
+    }
+  }
 
   // Guard: block removing any gallery image still referenced by variants (DECISIONS.md N4)
   if (!isCreate && images !== undefined) {
@@ -449,7 +552,7 @@ async function writeProductTransaction(
       env.DB.prepare(
         `INSERT INTO products (id, slug, name, category_id, base_price, original_price, description, status, sort_order, updated_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      ).bind(id, slug, name, categoryId, basePrice, originalPrice, description, status, sortOrder, updatedAt)
+      ).bind(id, slug, name, categoryId, basePriceRes.value, originalPriceRes.value, description, status, sortOrderRes.value, updatedAt)
     );
   } else {
     stmts.push(
@@ -457,14 +560,13 @@ async function writeProductTransaction(
         `UPDATE products
          SET slug = ?, name = ?, category_id = ?, base_price = ?, original_price = ?, description = ?, status = ?, sort_order = ?, updated_at = ?
          WHERE id = ?`
-      ).bind(slug, name, categoryId, basePrice, originalPrice, description, status, sortOrder, updatedAt, id)
+      ).bind(slug, name, categoryId, basePriceRes.value, originalPriceRes.value, description, status, sortOrderRes.value, updatedAt, id)
     );
   }
 
   if (images !== undefined) {
     stmts.push(env.DB.prepare(`DELETE FROM product_images WHERE product_id = ?`).bind(id));
     images.forEach((img, idx) => {
-      if (!img.r2_key || !img.url) return;
       stmts.push(
         env.DB.prepare(
           `INSERT INTO product_images (id, product_id, r2_key, url, sort_order) VALUES (?, ?, ?, ?, ?)`
@@ -490,8 +592,9 @@ async function writeProductTransaction(
   if (variants !== undefined) {
     stmts.push(env.DB.prepare(`DELETE FROM product_variants WHERE product_id = ?`).bind(id));
     variants.forEach((v, idx) => {
-      const vName = String(v.name ?? '').trim();
-      if (!vName) return;
+      const vName = String(v.name).trim();
+      const vp = parseNonNegativeInt(v.price, 'Giá biến thể');
+      const vop = parseNullableNonNegativeInt(v.original_price, 'Giá gốc biến thể');
       stmts.push(
         env.DB.prepare(
           `INSERT INTO product_variants
@@ -501,8 +604,8 @@ async function writeProductTransaction(
           v.id || crypto.randomUUID(),
           id,
           vName,
-          asNonNegativeInt(v.price, 0),
-          asNullableNonNegativeInt(v.original_price),
+          vp.ok ? vp.value : 0,
+          vop.ok ? vop.value : null,
           v.r2_key ? String(v.r2_key) : null,
           v.image_url ? String(v.image_url) : null,
           isVariantStatus(v.status) ? v.status : 'active',
@@ -533,7 +636,7 @@ app.post('/api/admin/products', async (c) => {
   try {
     body = await c.req.json();
   } catch {
-    return c.json({ error: 'JSON body không hợp lệ.' }, 400);
+    return c.json({ error: 'Dữ liệu gửi lên không hợp lệ.' }, 400);
   }
   const result = await writeProductTransaction(c.env, crypto.randomUUID(), body, true);
   if ('error' in result) return c.json({ error: result.error }, result.status);
@@ -545,7 +648,7 @@ app.put('/api/admin/products/:id', async (c) => {
   try {
     body = await c.req.json();
   } catch {
-    return c.json({ error: 'JSON body không hợp lệ.' }, 400);
+    return c.json({ error: 'Dữ liệu gửi lên không hợp lệ.' }, 400);
   }
   const result = await writeProductTransaction(c.env, c.req.param('id'), body, false);
   if ('error' in result) return c.json({ error: result.error }, result.status);
@@ -566,39 +669,6 @@ app.delete('/api/admin/products/:id', async (c) => {
   return c.json({ deleted: true });
 });
 
-// Explicit single-image delete endpoint with variant-reference guard
-app.delete('/api/admin/products/:id/images/:imageId', async (c) => {
-  const productId = c.req.param('id');
-  const imageId = c.req.param('imageId');
-
-  const image = await c.env.DB.prepare(
-    `SELECT id, r2_key FROM product_images WHERE id = ? AND product_id = ?`
-  )
-    .bind(imageId, productId)
-    .first<{ id: string; r2_key: string }>();
-
-  if (!image) return c.json({ error: 'Không tìm thấy ảnh.' }, 404);
-
-  const usedRow = await c.env.DB.prepare(
-    `SELECT COUNT(*) AS cnt FROM product_variants WHERE product_id = ? AND r2_key = ?`
-  )
-    .bind(productId, image.r2_key)
-    .first<{ cnt: number }>();
-
-  const usedCount = Number(usedRow?.cnt ?? 0);
-  if (usedCount > 0) {
-    return c.json({ error: `Ảnh đang được ${usedCount} biến thể dùng` }, 409);
-  }
-
-  // R2 object is intentionally NOT deleted (DECISIONS.md N5)
-  await c.env.DB.batch([
-    c.env.DB.prepare(`DELETE FROM product_images WHERE id = ?`).bind(imageId),
-    await bumpDraftRevisionStmt(c.env),
-  ]);
-
-  return c.json({ deleted: true });
-});
-
 // ---------- Uploads ----------
 app.post('/api/admin/uploads', async (c) => {
   const logger = createLogger(c.env.LOG_LEVEL);
@@ -606,12 +676,12 @@ app.post('/api/admin/uploads', async (c) => {
   try {
     formData = await c.req.formData();
   } catch {
-    return c.json({ error: 'Dữ liệu multipart không hợp lệ.' }, 400);
+    return c.json({ error: 'Dữ liệu ảnh tải lên không hợp lệ.' }, 400);
   }
 
   const file = formData.get('file');
   if (!(file instanceof File)) {
-    return c.json({ error: 'Thiếu trường file.' }, 400);
+    return c.json({ error: 'Thiếu tệp ảnh tải lên.' }, 400);
   }
 
   try {
@@ -623,7 +693,7 @@ app.post('/api/admin/uploads', async (c) => {
       return c.json({ error: err.message }, err.status);
     }
     logger.error('image_upload_failed', { error: err instanceof Error ? err.message : String(err) });
-    return c.json({ error: 'Lỗi tải ảnh lên R2.' }, 500);
+    return c.json({ error: 'Lỗi tải ảnh lên máy chủ.' }, 500);
   }
 });
 
@@ -636,12 +706,18 @@ app.get('/api/admin/publish-status', async (c) => {
 app.post('/api/admin/publish', async (c) => {
   const logger = createLogger(c.env.LOG_LEVEL);
   const result = await executePublish(c.env, logger);
+  if (result.retryAfterSec) {
+    c.header('Retry-After', String(result.retryAfterSec));
+  }
   return c.json(result.body, result.status);
 });
 
 app.post('/api/admin/retry-deploy', async (c) => {
   const logger = createLogger(c.env.LOG_LEVEL);
   const result = await retryDeployHook(c.env, logger);
+  if (result.retryAfterSec) {
+    c.header('Retry-After', String(result.retryAfterSec));
+  }
   return c.json(result.body, result.status);
 });
 

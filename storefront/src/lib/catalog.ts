@@ -68,6 +68,7 @@ export interface ComputedCatalog {
 }
 
 export const PLACEHOLDER_IMAGE = '/placeholder-product.svg';
+const CATALOG_FETCH_TIMEOUT_MS = 15_000;
 
 export function formatVnd(amount: number): string {
   return `${Math.round(amount).toLocaleString('vi-VN')}₫`;
@@ -83,7 +84,7 @@ function calcDiscountPct(price: number, originalPrice: number | null): number {
  * - Card displays `Giá từ {min}` from active variants; if all variants are out_of_stock
  *   (or no variants exist), fall back to min of all variants (or base_price).
  * - Sort low→high / high→low uses that exact `displayMinPrice`.
- * - Discount badge `-XX%` uses the highest discount among active variants.
+ * - Discount badge `-XX%` uses the highest discount among active items (0 if out of stock).
  * - If all variants are out_of_stock (or product.status === 'out_of_stock'), mark out of stock.
  */
 function computeProduct(raw: RawProduct, categoryMap: Map<string, RawCategory>): ComputedProduct {
@@ -91,8 +92,8 @@ function computeProduct(raw: RawProduct, categoryMap: Map<string, RawCategory>):
   const coverUrl = raw.images[0]?.url || PLACEHOLDER_IMAGE;
 
   let displayMinPrice = raw.base_price;
-  let maxDiscountPct = calcDiscountPct(raw.base_price, raw.original_price);
   let effectiveOutOfStock = raw.status === 'out_of_stock';
+  let maxDiscountPct = effectiveOutOfStock ? 0 : calcDiscountPct(raw.base_price, raw.original_price);
 
   if (raw.variants.length > 0) {
     const activeVariants = raw.variants.filter((v) => v.status === 'active');
@@ -102,10 +103,9 @@ function computeProduct(raw: RawProduct, categoryMap: Map<string, RawCategory>):
     const pricePool = activeVariants.length > 0 ? activeVariants : raw.variants;
     displayMinPrice = Math.min(...pricePool.map((v) => v.price));
 
-    const discountPool = activeVariants;
     maxDiscountPct =
-      discountPool.length > 0
-        ? Math.max(...discountPool.map((v) => calcDiscountPct(v.price, v.original_price)))
+      !effectiveOutOfStock && activeVariants.length > 0
+        ? Math.max(...activeVariants.map((v) => calcDiscountPct(v.price, v.original_price)))
         : 0;
   }
 
@@ -129,16 +129,18 @@ export async function getCatalog(): Promise<ComputedCatalog> {
 }
 
 async function fetchAndComputeCatalog(): Promise<ComputedCatalog> {
-  const workerUrl = (import.meta.env.WORKER_API_URL || process.env.WORKER_API_URL || '').replace(/\/+$/g, '');
-  const buildApiKey = import.meta.env.BUILD_API_KEY || process.env.BUILD_API_KEY || '';
+  const workerUrl = (import.meta.env.WORKER_API_URL || process.env.WORKER_API_URL || '').trim().replace(/\/+$/g, '');
+  const buildApiKey = (import.meta.env.BUILD_API_KEY || process.env.BUILD_API_KEY || '').trim();
 
   if (!workerUrl || !buildApiKey) {
-    console.warn('[catalog] WORKER_API_URL or BUILD_API_KEY is not set; building with empty catalog.');
-    return { generatedAt: new Date().toISOString(), categories: [], products: [] };
+    throw new Error(
+      '[catalog] Missing required WORKER_API_URL or BUILD_API_KEY. Refusing to deploy an empty storefront.'
+    );
   }
 
   const res = await fetch(`${workerUrl}/api/build/catalog`, {
     headers: { 'x-api-key': buildApiKey },
+    signal: AbortSignal.timeout(CATALOG_FETCH_TIMEOUT_MS),
   });
 
   if (!res.ok) {

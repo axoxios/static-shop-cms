@@ -20,15 +20,17 @@ const {
   showSearch = false,
 } = Astro.props;
 
-const siteUrl = (import.meta.env.SITE_URL || process.env.SITE_URL || 'https://shop.example.com').replace(
-  /\/+$/g,
-  ''
-);
+const rawSiteUrl = (import.meta.env.SITE_URL || process.env.SITE_URL || '').trim().replace(/\/+$/g, '');
+if (!rawSiteUrl) {
+  throw new Error('[BaseLayout] Missing required SITE_URL environment variable for canonical/OG tags.');
+}
+
 const fullTitle = title ? `${title} | ${siteConfig.name}` : siteConfig.name;
-const absoluteUrl = `${siteUrl}${canonicalPath.startsWith('/') ? canonicalPath : `/${canonicalPath}`}`;
-const absoluteOgImage = ogImage.startsWith('http://') || ogImage.startsWith('https://')
-  ? ogImage
-  : `${siteUrl}${ogImage.startsWith('/') ? ogImage : `/${ogImage}`}`;
+const absoluteUrl = `${rawSiteUrl}${canonicalPath.startsWith('/') ? canonicalPath : `/${canonicalPath}`}`;
+const absoluteOgImage =
+  ogImage.startsWith('http://') || ogImage.startsWith('https://')
+    ? ogImage
+    : `${rawSiteUrl}${ogImage.startsWith('/') ? ogImage : `/${ogImage}`}`;
 ---
 
 <!doctype html>

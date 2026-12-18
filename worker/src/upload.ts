@@ -54,6 +54,12 @@ export async function uploadImageToR2(
   env: Env,
   file: File
 ): Promise<{ r2Key: string; url: string; contentType: string; size: number }> {
+  // Validate R2_PUBLIC_URL BEFORE uploading so we never leave an orphaned object in R2
+  const baseUrl = (env.R2_PUBLIC_URL ?? '').trim().replace(/\/+$/g, '');
+  if (!baseUrl || (!baseUrl.startsWith('https://') && !baseUrl.startsWith('http://'))) {
+    throw new UploadError(500, 'Máy chủ chưa cấu hình đường dẫn ảnh (R2_PUBLIC_URL) hợp lệ.');
+  }
+
   if (file.size === 0) {
     throw new UploadError(400, 'Tệp ảnh rỗng.');
   }
@@ -75,7 +81,6 @@ export async function uploadImageToR2(
     },
   });
 
-  const baseUrl = env.R2_PUBLIC_URL.trim().replace(/\/+$/g, '');
   return {
     r2Key,
     url: `${baseUrl}/${r2Key}`,

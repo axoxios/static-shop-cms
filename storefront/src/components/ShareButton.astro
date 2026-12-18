@@ -6,27 +6,15 @@ interface Props {
 const { title } = Astro.props;
 ---
 
-<button type="button" class="share-btn" data-share-btn data-share-title={title}>
-  Chia sẻ sản phẩm
-</button>
-<div id="share-toast" class="toast" hidden>Đã sao chép liên kết</div>
+<div class="share-widget">
+  <button type="button" class="share-btn" data-share-btn data-share-title={title}>
+    Chia sẻ sản phẩm
+  </button>
+  <div class="toast" data-share-toast hidden>Đã sao chép liên kết</div>
+</div>
 
 <script>
-  const btn = document.querySelector<HTMLButtonElement>('[data-share-btn]');
-  const toast = document.getElementById('share-toast');
-  let toastTimer: number | undefined;
-
-  function showToast(message: string) {
-    if (!toast) return;
-    toast.textContent = message;
-    toast.hidden = false;
-    if (toastTimer) window.clearTimeout(toastTimer);
-    toastTimer = window.setTimeout(() => {
-      toast.hidden = true;
-    }, 2500);
-  }
-
-  async function copyLink(url: string) {
+  async function copyLink(url: string): Promise<boolean> {
     if (navigator.clipboard && window.isSecureContext) {
       await navigator.clipboard.writeText(url);
       return true;
@@ -42,22 +30,38 @@ const { title } = Astro.props;
     return ok;
   }
 
-  btn?.addEventListener('click', async () => {
-    const url = window.location.href;
-    const title = btn.dataset.shareTitle || document.title;
-    if (navigator.share) {
-      try {
-        await navigator.share({ title, url });
-        return;
-      } catch (err) {
-        if (err instanceof DOMException && err.name === 'AbortError') return;
+  document.querySelectorAll<HTMLElement>('.share-widget').forEach((widget) => {
+    const btn = widget.querySelector<HTMLButtonElement>('[data-share-btn]');
+    const toast = widget.querySelector<HTMLElement>('[data-share-toast]');
+    let toastTimer: number | undefined;
+
+    function showToast(message: string) {
+      if (!toast) return;
+      toast.textContent = message;
+      toast.hidden = false;
+      if (toastTimer) window.clearTimeout(toastTimer);
+      toastTimer = window.setTimeout(() => {
+        toast.hidden = true;
+      }, 2500);
+    }
+
+    btn?.addEventListener('click', async () => {
+      const url = window.location.href;
+      const title = btn.dataset.shareTitle || document.title;
+      if (navigator.share) {
+        try {
+          await navigator.share({ title, url });
+          return;
+        } catch (err) {
+          if (err instanceof DOMException && err.name === 'AbortError') return;
+        }
       }
-    }
-    try {
-      await copyLink(url);
-      showToast('Đã sao chép liên kết');
-    } catch {
-      showToast('Không thể sao chép liên kết');
-    }
+      try {
+        const ok = await copyLink(url);
+        showToast(ok ? 'Đã sao chép liên kết' : 'Không thể sao chép liên kết');
+      } catch {
+        showToast('Không thể sao chép liên kết');
+      }
+    });
   });
 </script>

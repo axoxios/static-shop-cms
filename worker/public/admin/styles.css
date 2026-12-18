@@ -166,6 +166,19 @@ textarea:focus {
   font-size: 13px;
 }
 
+.mini-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.mini-field > span {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
 .btn {
   font: inherit;
   font-weight: 600;
@@ -187,11 +200,6 @@ textarea:focus {
 
 .btn-sm {
   padding: 5px 10px;
-  font-size: 12px;
-}
-
-.btn-xs {
-  padding: 2px 6px;
   font-size: 12px;
 }
 
@@ -306,6 +314,11 @@ textarea:focus {
 .badge-muted {
   background: #e2e8f0;
   color: #475569;
+}
+
+.badge-discount-inline {
+  background: #ffe97a;
+  color: #d73211;
 }
 
 .alert {
@@ -446,7 +459,7 @@ textarea:focus {
 
 .gallery-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: 10px;
   margin-top: 10px;
 }
@@ -469,14 +482,27 @@ textarea:focus {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 4px 6px;
+  gap: 4px;
+  padding: 6px;
+}
+
+.gallery-btns {
+  display: flex;
+  gap: 4px;
 }
 
 .variant-row {
   display: grid;
   grid-template-columns: 1.5fr 1fr 1fr 0.9fr 1fr auto;
   gap: 8px;
-  margin-bottom: 8px;
+  align-items: end;
+  margin-bottom: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px dashed var(--border);
+}
+
+.variant-del {
+  margin-bottom: 1px;
 }
 
 .spec-row {
@@ -495,17 +521,55 @@ textarea:focus {
 
 .preview-layout {
   display: flex;
+  flex-wrap: wrap;
   gap: 16px;
   margin-bottom: 16px;
 }
 
 .preview-img {
-  width: 140px;
-  height: 140px;
+  width: 160px;
+  height: 160px;
   object-fit: cover;
   border-radius: 8px;
   border: 1px solid var(--border);
   flex-shrink: 0;
+  display: block;
+}
+
+.preview-thumbs {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+  max-width: 160px;
+  overflow-x: auto;
+}
+
+.preview-thumb-btn {
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 4px;
+  overflow: hidden;
+  cursor: pointer;
+  background: none;
+  flex-shrink: 0;
+}
+
+.preview-thumb-btn.active {
+  border-color: var(--primary);
+}
+
+.preview-thumb-btn img {
+  width: 40px;
+  height: 40px;
+  object-fit: cover;
+  display: block;
+}
+
+.preview-price-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 12px;
 }
 
 .preview-price {
@@ -540,6 +604,7 @@ textarea:focus {
   position: fixed;
   bottom: 20px;
   right: 20px;
+  max-width: 420px;
   padding: 10px 16px;
   border-radius: 8px;
   color: #fff;

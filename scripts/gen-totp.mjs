@@ -17,15 +17,35 @@ function parseArgs(argv) {
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
-    if (arg === '--count' && argv[i + 1]) {
-      const parsed = Number.parseInt(argv[++i], 10);
-      if (Number.isInteger(parsed) && parsed > 0 && parsed <= 10) {
-        count = parsed;
+    if (arg === '--count') {
+      const next = argv[++i];
+      if (!next || !/^\d+$/.test(next)) {
+        console.error('Lỗi: --count phải là số nguyên từ 1 đến 10.');
+        process.exit(1);
       }
-    } else if (arg === '--issuer' && argv[i + 1]) {
-      issuer = argv[++i];
-    } else if (arg === '--label' && argv[i + 1]) {
-      label = argv[++i];
+      const parsed = Number.parseInt(next, 10);
+      if (parsed < 1 || parsed > 10) {
+        console.error('Lỗi: --count phải nằm trong khoảng 1 đến 10.');
+        process.exit(1);
+      }
+      count = parsed;
+    } else if (arg === '--issuer') {
+      const next = argv[++i];
+      if (!next) {
+        console.error('Lỗi: thiếu giá trị cho --issuer.');
+        process.exit(1);
+      }
+      issuer = next;
+    } else if (arg === '--label') {
+      const next = argv[++i];
+      if (!next) {
+        console.error('Lỗi: thiếu giá trị cho --label.');
+        process.exit(1);
+      }
+      label = next;
+    } else {
+      console.error(`Lỗi: tham số không hợp lệ "${arg}".`);
+      process.exit(1);
     }
   }
   return { count, issuer, label };

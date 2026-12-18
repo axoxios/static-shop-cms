@@ -24,8 +24,11 @@ const initialVariant =
 
 const initialPrice = initialVariant ? initialVariant.price : product.base_price;
 const initialOriginalPrice = initialVariant ? initialVariant.original_price : product.original_price;
+const initialOutOfStock =
+  product.status === 'out_of_stock' ||
+  (initialVariant ? initialVariant.status === 'out_of_stock' : false);
 const initialDiscount =
-  initialOriginalPrice && initialOriginalPrice > initialPrice
+  !initialOutOfStock && initialOriginalPrice && initialOriginalPrice > initialPrice
     ? Math.round(((initialOriginalPrice - initialPrice) / initialOriginalPrice) * 100)
     : 0;
 const initialImage = initialVariant?.image_url || gallery[0];
@@ -53,7 +56,7 @@ const metaDescription = product.description
     <span>{product.name}</span>
   </nav>
 
-  <article class="detail-card">
+  <article class="detail-card" data-default-image={gallery[0]} data-product-status={product.status}>
     <div>
       <img id="main-image" src={initialImage} alt={product.name} class="main-image" />
       {gallery.length > 1 && (
@@ -87,7 +90,9 @@ const metaDescription = product.description
         <span class="price-badge" id="price-badge" hidden={initialDiscount <= 0}>
           -{initialDiscount}%
         </span>
-        {product.effectiveOutOfStock && <span class="badge-oos" style="position:static">Hết hàng</span>}
+        <span class="badge-oos" id="price-oos-badge" style="position:static" hidden={!initialOutOfStock}>
+          Hết hàng
+        </span>
       </div>
 
       {product.variants.length > 0 && (
@@ -143,12 +148,17 @@ const metaDescription = product.description
   )}
 
   <script>
+    const detailCard = document.querySelector<HTMLElement>('.detail-card');
+    const defaultImage = detailCard?.dataset.defaultImage || '';
+    const productStatus = detailCard?.dataset.productStatus || 'active';
+
     const mainImg = document.getElementById('main-image') as HTMLImageElement | null;
     const thumbBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-thumb-url]'));
     const variantBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-variant-id]'));
     const priceCurrent = document.getElementById('price-current');
     const priceOriginal = document.getElementById('price-original');
     const priceBadge = document.getElementById('price-badge');
+    const priceOosBadge = document.getElementById('price-oos-badge');
 
     function formatVnd(amount: number): string {
       return `${Math.round(amount).toLocaleString('vi-VN')}₫`;
@@ -174,8 +184,9 @@ const metaDescription = product.description
         const price = Number(btn.dataset.price || '0');
         const originalRaw = btn.dataset.originalPrice;
         const original = originalRaw ? Number(originalRaw) : null;
+        const isOos = productStatus === 'out_of_stock' || btn.dataset.status === 'out_of_stock';
         const discount =
-          original && original > price && original > 0
+          !isOos && original && original > price && original > 0
             ? Math.round(((original - price) / original) * 100)
             : 0;
 
@@ -196,10 +207,12 @@ const metaDescription = product.description
             priceBadge.hidden = true;
           }
         }
-
-        if (btn.dataset.imageUrl) {
-          setMainImage(btn.dataset.imageUrl);
+        if (priceOosBadge) {
+          priceOosBadge.hidden = !isOos;
         }
+
+        // Revert to gallery[0] if newly selected variant has no dedicated image
+        setMainImage(btn.dataset.imageUrl || defaultImage);
       });
     });
   </script>

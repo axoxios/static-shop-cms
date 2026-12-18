@@ -40,8 +40,9 @@ a {
   margin: 0 auto;
   padding: 12px 16px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 16px;
+  gap: 10px 16px;
 }
 
 .brand-link {
@@ -60,8 +61,16 @@ a {
 }
 
 .header-search {
-  flex: 1;
+  flex: 1 1 240px;
+  min-width: 0;
   max-width: 520px;
+}
+
+@media (max-width: 540px) {
+  .header-search {
+    flex-basis: 100%;
+    max-width: none;
+  }
 }
 
 .header-search input {

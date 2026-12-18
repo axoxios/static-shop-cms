@@ -12,6 +12,13 @@ function normalizeText(value) {
     .toLowerCase();
 }
 
+function calcDiscountPct(price, originalPrice) {
+  const p = Number(price) || 0;
+  const o = originalPrice === '' || originalPrice === null || originalPrice === undefined ? 0 : Number(originalPrice);
+  if (!Number.isFinite(o) || o <= p || o <= 0) return 0;
+  return Math.round(((o - p) / o) * 100);
+}
+
 function adminApp() {
   return {
     placeholderSvg: PLACEHOLDER_SVG,
@@ -36,8 +43,11 @@ function adminApp() {
       deployStatus: 'idle',
       deployError: null,
       deployTriggeredAt: null,
+      retryAvailableAt: 0,
       productsWithoutImages: [],
     },
+    retryCountdownSec: 0,
+    countdownTimer: null,
     publishing: false,
     retryingDeploy: false,
 
@@ -48,9 +58,11 @@ function adminApp() {
     savingProduct: false,
     uploading: false,
     form: emptyProductForm(),
+    formDirtySnapshot: '',
 
     previewModalOpen: false,
     previewItem: null,
+    previewActiveImage: '',
 
     toast: { show: false, message: '', type: 'info', timer: null },
 
@@ -76,11 +88,18 @@ function adminApp() {
         if (this.authenticated) {
           await this.loadAll();
         }
-      } catch (err) {
+      } catch {
         this.showToast('Không thể kết nối máy chủ.', 'error');
       } finally {
         this.loading = false;
       }
+    },
+
+    handleSessionExpired(message) {
+      this.authenticated = false;
+      this.productModalOpen = false;
+      this.previewModalOpen = false;
+      this.loginError = message || 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
     },
 
     async api(path, options = {}) {
@@ -91,10 +110,13 @@ function adminApp() {
         ...options,
       });
       const data = await res.json().catch(() => ({}));
-      if (res.status === 401) {
-        this.authenticated = false;
+      if (res.status === 401 && path.startsWith('/api/admin/')) {
+        this.handleSessionExpired(data.error);
       }
       if (!res.ok) {
+        if (res.status === 429 && data.retryAvailableAt) {
+          this.startRetryCountdown(data.retryAvailableAt);
+        }
         throw new Error(data.error || `HTTP ${res.status}`);
       }
       return data;
@@ -102,11 +124,17 @@ function adminApp() {
 
     async login() {
       this.loginError = '';
+      const cleanCode = String(this.loginCode || '').replace(/\s+/g, '');
+      if (!/^\d{6}$/.test(cleanCode)) {
+        this.loginError = 'Mã xác thực phải gồm đúng 6 chữ số.';
+        return;
+      }
+
       this.loggingIn = true;
       try {
         await this.api('/api/auth/login', {
           method: 'POST',
-          body: JSON.stringify({ code: this.loginCode }),
+          body: JSON.stringify({ code: cleanCode }),
         });
         this.loginCode = '';
         this.authenticated = true;
@@ -121,6 +149,13 @@ function adminApp() {
     async logout() {
       await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
       this.authenticated = false;
+      this.productModalOpen = false;
+      this.previewModalOpen = false;
+      this.form = emptyProductForm();
+      this.formDirtySnapshot = '';
+      this.productSearch = '';
+      this.loginError = '';
+      this.stopRetryCountdown();
     },
 
     async loadAll() {
@@ -132,6 +167,31 @@ function adminApp() {
       this.categories = catData.categories || [];
       this.products = prodData.products || [];
       this.publishStatus = pubData;
+      this.startRetryCountdown(pubData.retryAvailableAt || 0);
+    },
+
+    startRetryCountdown(availableAt) {
+      this.stopRetryCountdown();
+      const update = () => {
+        const remaining = Math.ceil((Number(availableAt || 0) - Date.now()) / 1000);
+        if (remaining > 0) {
+          this.retryCountdownSec = remaining;
+        } else {
+          this.retryCountdownSec = 0;
+          this.stopRetryCountdown();
+        }
+      };
+      update();
+      if (this.retryCountdownSec > 0) {
+        this.countdownTimer = setInterval(update, 1000);
+      }
+    },
+
+    stopRetryCountdown() {
+      if (this.countdownTimer) {
+        clearInterval(this.countdownTimer);
+        this.countdownTimer = null;
+      }
     },
 
     // Categories
@@ -181,6 +241,7 @@ function adminApp() {
     // Products
     openNewProduct() {
       this.form = emptyProductForm();
+      this.formDirtySnapshot = JSON.stringify(this.form);
       this.productModalOpen = true;
     },
 
@@ -203,7 +264,16 @@ function adminApp() {
           original_price: v.original_price ?? '',
         })),
       };
+      this.formDirtySnapshot = JSON.stringify(this.form);
       this.productModalOpen = true;
+    },
+
+    closeProductModal() {
+      const isDirty = JSON.stringify(this.form) !== this.formDirtySnapshot;
+      if (isDirty && !confirm('Bạn có thay đổi chưa lưu. Đóng mà không lưu?')) {
+        return;
+      }
+      this.productModalOpen = false;
     },
 
     addSpec() {
@@ -237,16 +307,29 @@ function adminApp() {
       event.target.value = '';
       if (files.length === 0) return;
       this.uploading = true;
+      let succeeded = 0;
+      const failed = [];
       try {
         for (const file of files) {
-          const fd = new FormData();
-          fd.append('file', file);
-          const uploaded = await this.api('/api/admin/uploads', { method: 'POST', body: fd });
-          this.form.images.push({ r2_key: uploaded.r2Key, url: uploaded.url });
+          try {
+            const fd = new FormData();
+            fd.append('file', file);
+            const uploaded = await this.api('/api/admin/uploads', { method: 'POST', body: fd });
+            this.form.images.push({ r2_key: uploaded.r2Key, url: uploaded.url });
+            succeeded++;
+          } catch (err) {
+            failed.push(`${file.name} (${err.message})`);
+          }
         }
-        this.showToast(`Đã tải lên ${files.length} ảnh.`, 'ok');
-      } catch (err) {
-        this.showToast(err.message, 'error');
+        if (failed.length === 0) {
+          this.showToast(`Đã tải lên ${succeeded}/${files.length} ảnh.`, 'ok');
+        } else {
+          this.showToast(
+            `Tải xong ${succeeded}/${files.length} ảnh. Lỗi: ${failed.join('; ')}`,
+            'error',
+            8000
+          );
+        }
       } finally {
         this.uploading = false;
       }
@@ -275,6 +358,14 @@ function adminApp() {
         this.showToast('Tên sản phẩm không được để trống.', 'error');
         return;
       }
+
+      // Guard against silently dropping variants missing a name
+      const unnamedVariantIdx = this.form.variants.findIndex((v) => !String(v.name || '').trim());
+      if (unnamedVariantIdx !== -1) {
+        this.showToast(`Biến thể #${unnamedVariantIdx + 1} chưa có tên. Vui lòng nhập tên hoặc xóa dòng đó.`, 'error');
+        return;
+      }
+
       if (this.form.id && this.form.originalSlug && this.form.slug !== this.form.originalSlug) {
         if (!confirm('Bạn đang đổi slug sản phẩm đã có. Link cũ có thể bị lỗi 404. Tiếp tục?')) return;
       }
@@ -285,7 +376,7 @@ function adminApp() {
           name: this.form.name,
           slug: this.form.slug || undefined,
           category_id: this.form.category_id || null,
-          base_price: Number(this.form.base_price) || 0,
+          base_price: Number(this.form.base_price),
           original_price: this.form.original_price === '' ? null : Number(this.form.original_price),
           description: this.form.description,
           status: this.form.status,
@@ -298,19 +389,17 @@ function adminApp() {
           })),
           specs: this.form.specs
             .filter((s) => s.label.trim() || s.value.trim())
-            .map((s, idx) => ({ label: s.label, value: s.value, sort_order: idx })),
-          variants: this.form.variants
-            .filter((v) => v.name.trim())
-            .map((v, idx) => ({
-              id: v.id,
-              name: v.name,
-              price: Number(v.price) || 0,
-              original_price: v.original_price === '' ? null : Number(v.original_price),
-              r2_key: v.r2_key || null,
-              image_url: v.image_url || null,
-              status: v.status || 'active',
-              sort_order: idx,
-            })),
+            .map((s, idx) => ({ id: s.id, label: s.label, value: s.value, sort_order: idx })),
+          variants: this.form.variants.map((v, idx) => ({
+            id: v.id,
+            name: String(v.name).trim(),
+            price: Number(v.price),
+            original_price: v.original_price === '' ? null : Number(v.original_price),
+            r2_key: v.r2_key || null,
+            image_url: v.image_url || null,
+            status: v.status || 'active',
+            sort_order: idx,
+          })),
         };
 
         if (this.form.id) {
@@ -328,6 +417,7 @@ function adminApp() {
         }
 
         this.productModalOpen = false;
+        this.formDirtySnapshot = '';
         await this.loadAll();
       } catch (err) {
         this.showToast(err.message, 'error');
@@ -337,7 +427,7 @@ function adminApp() {
     },
 
     async deleteProduct(p) {
-      if (!confirm(`Xóa vĩnh viễn sản phẩm "${p.name}"? (Ảnh trên R2 sẽ giữ nguyên, không tự xóa.)`)) return;
+      if (!confirm(`Xóa vĩnh viễn sản phẩm "${p.name}"? (File ảnh gốc vẫn được giữ lại, không tự xóa.)`)) return;
       try {
         await this.api(`/api/admin/products/${p.id}`, { method: 'DELETE' });
         this.showToast('Đã xóa sản phẩm.', 'ok');
@@ -352,7 +442,7 @@ function adminApp() {
       const missing = this.publishStatus.productsWithoutImages || [];
       if (missing.length > 0) {
         const proceed = confirm(
-          `Có ${missing.length} sản phẩm chưa có ảnh (sẽ hiện SVG placeholder). Vẫn xuất bản?`
+          `Có ${missing.length} sản phẩm chưa có ảnh (sẽ hiện ảnh mặc định). Vẫn xuất bản?`
         );
         if (!proceed) return;
       }
@@ -360,17 +450,19 @@ function adminApp() {
       this.publishing = true;
       try {
         const res = await this.api('/api/admin/publish', { method: 'POST' });
+        this.startRetryCountdown(res.retryAvailableAt || 0);
         if (res.deployTriggered) {
           this.showToast('Đã lưu & đang cập nhật website (~1–2 phút).', 'ok');
         } else {
           this.showToast(
-            'Đã lưu snapshot nhưng gọi build thất bại. Dùng nút "Thử lại build".',
-            'error'
+            'Đã lưu dữ liệu nhưng gửi lệnh cập nhật thất bại. Hãy chờ hết đếm ngược rồi bấm "Thử lại cập nhật".',
+            'error',
+            8000
           );
         }
         await this.loadAll();
       } catch (err) {
-        this.showToast(err.message, 'error');
+        this.showToast(err.message, 'error', 6000);
       } finally {
         this.publishing = false;
       }
@@ -380,35 +472,53 @@ function adminApp() {
       this.retryingDeploy = true;
       try {
         const res = await this.api('/api/admin/retry-deploy', { method: 'POST' });
+        this.startRetryCountdown(res.retryAvailableAt || 0);
         if (res.deployTriggered) {
-          this.showToast('Đã gửi lại lệnh build website (~1–2 phút).', 'ok');
+          this.showToast('Đã gửi lại lệnh cập nhật website (~1–2 phút).', 'ok');
         } else {
-          this.showToast(res.deployError || 'Thử lại build thất bại.', 'error');
+          this.showToast(res.deployError || 'Thử lại cập nhật thất bại.', 'error', 8000);
         }
         await this.loadAll();
       } catch (err) {
-        this.showToast(err.message, 'error');
+        this.showToast(err.message, 'error', 6000);
       } finally {
         this.retryingDeploy = false;
       }
     },
 
-    // Preview
+    // Preview (matches DECISIONS.md N2 rules)
     openPreview(item) {
       this.previewItem = item;
+      this.previewActiveImage = item?.images?.[0]?.url || PLACEHOLDER_SVG;
       this.previewModalOpen = true;
     },
 
-    previewPriceLabel(item) {
-      if (!item) return '';
+    previewSummary(item) {
+      if (!item) return { minPrice: 0, maxDiscountPct: 0, effectiveOutOfStock: false, badgeText: '' };
       const vars = Array.isArray(item.variants) ? item.variants : [];
+      let minPrice = Number(item.base_price) || 0;
+      let effectiveOutOfStock = item.status === 'out_of_stock';
+      let maxDiscountPct = effectiveOutOfStock ? 0 : calcDiscountPct(item.base_price, item.original_price);
+
       if (vars.length > 0) {
         const active = vars.filter((v) => v.status !== 'out_of_stock');
+        effectiveOutOfStock = item.status === 'out_of_stock' || active.length === 0;
         const pool = active.length > 0 ? active : vars;
-        const min = Math.min(...pool.map((v) => Number(v.price) || 0));
-        return `Giá từ ${this.formatVnd(min)}`;
+        minPrice = Math.min(...pool.map((v) => Number(v.price) || 0));
+        maxDiscountPct =
+          !effectiveOutOfStock && active.length > 0
+            ? Math.max(...active.map((v) => calcDiscountPct(v.price, v.original_price)))
+            : 0;
       }
-      return `Giá từ ${this.formatVnd(item.base_price || 0)}`;
+
+      const badgeText =
+        item.status === 'hidden'
+          ? 'Đang ẩn'
+          : effectiveOutOfStock
+            ? 'Hết hàng'
+            : 'Đang hiển thị';
+
+      return { minPrice, maxDiscountPct, effectiveOutOfStock, badgeText };
     },
 
     // Helpers
@@ -432,9 +542,9 @@ function adminApp() {
     },
 
     deployStatusLabel(status) {
-      if (status === 'triggered') return 'Đã gửi lệnh build';
-      if (status === 'failed') return 'Lỗi gọi hook';
-      return 'Chưa chạy';
+      if (status === 'triggered') return 'Đang cập nhật';
+      if (status === 'failed') return 'Lỗi gửi lệnh';
+      return 'Chưa gửi lệnh';
     },
 
     formatVnd(value) {
@@ -446,14 +556,14 @@ function adminApp() {
       return new Date(iso).toLocaleString('vi-VN');
     },
 
-    showToast(message, type = 'info') {
+    showToast(message, type = 'info', durationMs = 4000) {
       if (this.toast.timer) clearTimeout(this.toast.timer);
       this.toast.message = message;
       this.toast.type = type;
       this.toast.show = true;
       this.toast.timer = setTimeout(() => {
         this.toast.show = false;
-      }, 4000);
+      }, durationMs);
     },
   };
 }

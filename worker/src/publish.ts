@@ -22,18 +22,22 @@ export interface PublishStatusPayload {
   deployStatus: DeployStatus;
   deployError: string | null;
   deployTriggeredAt: string | null;
+  retryAvailableAt: number;
   productsWithoutImages: Array<{ id: string; name: string }>;
 }
 
 function sanitizeDeployError(err: unknown): string {
   const raw = err instanceof Error ? err.message : String(err);
   // Strip any accidental URLs so the Deploy Hook URL is never persisted or leaked
-  return raw.replace(/https?:\/\/\S+/gi, '[redacted-url]').slice(0, 300);
+  return raw.replace(/https?:\/\/\S+/gi, '[đã ẩn liên kết]').slice(0, 300);
 }
 
 export async function getPublishStatus(env: Env): Promise<PublishStatusPayload> {
-  const [metaRow, snapshotRow, missingImgRows] = await Promise.all([
-    env.DB.prepare(`SELECT value FROM meta WHERE key = 'draft_revision'`).first<{ value: string }>(),
+  const [metaRows, snapshotRow, missingImgRows] = await Promise.all([
+    env.DB.prepare(`SELECT key, value FROM meta WHERE key IN ('draft_revision', 'last_publish_attempt_at')`).all<{
+      key: string;
+      value: string;
+    }>(),
     env.DB.prepare(
       `SELECT published_revision, published_at, deploy_status, deploy_error, deploy_triggered_at
        FROM publish_snapshots WHERE id = 'current'`
@@ -53,7 +57,9 @@ export async function getPublishStatus(env: Env): Promise<PublishStatusPayload> 
     ).all<{ id: string; name: string }>(),
   ]);
 
-  const draftRevision = Number(metaRow?.value ?? '0');
+  const meta = new Map(metaRows.results.map((r) => [r.key, r.value]));
+  const draftRevision = Number(meta.get('draft_revision') ?? '0');
+  const lastAttempt = Number(meta.get('last_publish_attempt_at') ?? '0');
   const publishedRevision = snapshotRow?.published_revision ?? 0;
 
   return {
@@ -64,6 +70,7 @@ export async function getPublishStatus(env: Env): Promise<PublishStatusPayload> 
     deployStatus: snapshotRow?.deploy_status ?? 'idle',
     deployError: snapshotRow?.deploy_error ?? null,
     deployTriggeredAt: snapshotRow?.deploy_triggered_at ?? null,
+    retryAvailableAt: lastAttempt > 0 ? lastAttempt + PUBLISH_COOLDOWN_MS : 0,
     productsWithoutImages: missingImgRows.results,
   };
 }
@@ -83,12 +90,26 @@ async function buildRawSnapshot(env: Env): Promise<{
        WHERE status != 'hidden'
        ORDER BY sort_order ASC, updated_at DESC`
     ).all<ProductRecord>(),
-    env.DB.prepare(`SELECT id, product_id, r2_key, url, sort_order FROM product_images ORDER BY sort_order ASC`).all<ProductImageRecord>(),
-    env.DB.prepare(`SELECT id, product_id, label, value, sort_order FROM product_specs ORDER BY sort_order ASC`).all<ProductSpecRecord>(),
     env.DB.prepare(
-      `SELECT id, product_id, name, price, original_price, r2_key, image_url, status, sort_order
-       FROM product_variants
-       ORDER BY sort_order ASC`
+      `SELECT pi.id, pi.product_id, pi.r2_key, pi.url, pi.sort_order
+       FROM product_images pi
+       INNER JOIN products p ON p.id = pi.product_id
+       WHERE p.status != 'hidden'
+       ORDER BY pi.sort_order ASC`
+    ).all<ProductImageRecord>(),
+    env.DB.prepare(
+      `SELECT ps.id, ps.product_id, ps.label, ps.value, ps.sort_order
+       FROM product_specs ps
+       INNER JOIN products p ON p.id = ps.product_id
+       WHERE p.status != 'hidden'
+       ORDER BY ps.sort_order ASC`
+    ).all<ProductSpecRecord>(),
+    env.DB.prepare(
+      `SELECT pv.id, pv.product_id, pv.name, pv.price, pv.original_price, pv.r2_key, pv.image_url, pv.status, pv.sort_order
+       FROM product_variants pv
+       INNER JOIN products p ON p.id = pv.product_id
+       WHERE p.status != 'hidden'
+       ORDER BY pv.sort_order ASC`
     ).all<ProductVariantRecord>(),
   ]);
 
@@ -179,7 +200,7 @@ async function triggerPagesDeployHook(
 ): Promise<{ ok: true; triggeredAt: string } | { ok: false; error: string }> {
   const hookUrl = env.PAGES_DEPLOY_HOOK_URL?.trim();
   if (!hookUrl) {
-    return { ok: false, error: 'Chưa cấu hình PAGES_DEPLOY_HOOK_URL.' };
+    return { ok: false, error: 'Chưa cấu hình đường dẫn cập nhật website.' };
   }
 
   try {
@@ -189,7 +210,7 @@ async function triggerPagesDeployHook(
     });
     if (!res.ok) {
       logger.warn('deploy_hook_http_error', { status: res.status });
-      return { ok: false, error: `Deploy Hook trả về HTTP ${res.status}.` };
+      return { ok: false, error: `Lệnh cập nhật website trả về lỗi HTTP ${res.status}.` };
     }
     const triggeredAt = new Date().toISOString();
     logger.info('deploy_hook_triggered', { status: res.status });
@@ -197,53 +218,69 @@ async function triggerPagesDeployHook(
   } catch (err) {
     const sanitized = sanitizeDeployError(err);
     logger.error('deploy_hook_exception', { error: sanitized });
-    return { ok: false, error: `Không thể gọi Deploy Hook: ${sanitized}` };
+    return { ok: false, error: `Không thể gửi lệnh cập nhật website: ${sanitized}` };
   }
 }
 
-async function checkAndReservePublishCooldown(env: Env): Promise<{ ok: true } | { ok: false; retryAfterSec: number }> {
+/**
+ * Atomic conditional SQL cooldown reservation so concurrent calls cannot bypass 30s lockout.
+ */
+async function reservePublishCooldownAtomic(
+  env: Env
+): Promise<{ ok: true; retryAvailableAt: number } | { ok: false; retryAfterSec: number; retryAvailableAt: number }> {
   const now = Date.now();
-  const row = await env.DB.prepare(`SELECT value FROM meta WHERE key = 'last_publish_attempt_at'`).first<{
-    value: string;
-  }>();
-  const lastAttempt = Number(row?.value ?? '0');
-  const elapsed = now - lastAttempt;
-  if (elapsed < PUBLISH_COOLDOWN_MS) {
-    return { ok: false, retryAfterSec: Math.ceil((PUBLISH_COOLDOWN_MS - elapsed) / 1000) };
+  const threshold = now - PUBLISH_COOLDOWN_MS;
+
+  await env.DB.prepare(`INSERT OR IGNORE INTO meta (key, value) VALUES ('last_publish_attempt_at', '0')`).run();
+  const updateRes = await env.DB.prepare(
+    `UPDATE meta SET value = ? WHERE key = 'last_publish_attempt_at' AND CAST(value AS INTEGER) <= ?`
+  )
+    .bind(String(now), threshold)
+    .run();
+
+  if ((updateRes.meta?.changes ?? 0) === 0) {
+    const row = await env.DB.prepare(`SELECT value FROM meta WHERE key = 'last_publish_attempt_at'`).first<{
+      value: string;
+    }>();
+    const lastAttempt = Number(row?.value ?? '0');
+    const retryAvailableAt = lastAttempt + PUBLISH_COOLDOWN_MS;
+    const retryAfterSec = Math.max(1, Math.ceil((retryAvailableAt - now) / 1000));
+    return { ok: false, retryAfterSec, retryAvailableAt };
   }
-  await env.DB.prepare(`INSERT OR REPLACE INTO meta (key, value) VALUES ('last_publish_attempt_at', ?)`).bind(
-    String(now)
-  ).run();
-  return { ok: true };
+
+  return { ok: true, retryAvailableAt: now + PUBLISH_COOLDOWN_MS };
 }
 
 /**
  * Publish flow (see DECISIONS.md):
- * 1. Enforce 30s cooldown.
- * 2. Build raw snapshot JSON and verify < 2 MB.
+ * 1. Build raw snapshot JSON and verify < 2 MB (before reserving cooldown).
+ * 2. Atomically enforce 30s cooldown.
  * 3. Persist snapshot to D1 FIRST (never rolled back on hook failure).
  * 4. Trigger Cloudflare Pages Deploy Hook.
  * 5. Never delete R2 objects.
  */
 export async function executePublish(env: Env, logger: Logger) {
-  const cooldown = await checkAndReservePublishCooldown(env);
-  if (!cooldown.ok) {
-    return {
-      status: 429 as const,
-      body: {
-        error: `Vui lòng chờ ${cooldown.retryAfterSec} giây trước khi xuất bản lại.`,
-        retryAfterSec: cooldown.retryAfterSec,
-      },
-    };
-  }
-
   const { payloadJson, draftRevision, warnings, snapshot } = await buildRawSnapshot(env);
   const byteLength = new TextEncoder().encode(payloadJson).byteLength;
   if (byteLength >= MAX_SNAPSHOT_BYTES) {
     logger.error('snapshot_too_large', { byteLength });
     return {
       status: 400 as const,
-      body: { error: `Dữ liệu snapshot vượt quá giới hạn 2 MB (${byteLength} bytes).` },
+      retryAfterSec: undefined,
+      body: { error: `Dữ liệu xuất bản vượt quá giới hạn 2 MB (${byteLength} bytes).` },
+    };
+  }
+
+  const cooldown = await reservePublishCooldownAtomic(env);
+  if (!cooldown.ok) {
+    return {
+      status: 429 as const,
+      retryAfterSec: cooldown.retryAfterSec,
+      body: {
+        error: `Vui lòng chờ ${cooldown.retryAfterSec} giây trước khi xuất bản lại.`,
+        retryAfterSec: cooldown.retryAfterSec,
+        retryAvailableAt: cooldown.retryAvailableAt,
+      },
     };
   }
 
@@ -280,6 +317,7 @@ export async function executePublish(env: Env, logger: Logger) {
 
     return {
       status: 200 as const,
+      retryAfterSec: undefined,
       body: {
         snapshotSaved: true,
         deployTriggered: true,
@@ -287,6 +325,7 @@ export async function executePublish(env: Env, logger: Logger) {
         deployError: null,
         publishedAt,
         publishedRevision: draftRevision,
+        retryAvailableAt: cooldown.retryAvailableAt,
         warnings,
       },
     };
@@ -302,6 +341,7 @@ export async function executePublish(env: Env, logger: Logger) {
 
   return {
     status: 200 as const,
+    retryAfterSec: undefined,
     body: {
       snapshotSaved: true,
       deployTriggered: false,
@@ -309,6 +349,7 @@ export async function executePublish(env: Env, logger: Logger) {
       deployError: hookResult.error,
       publishedAt,
       publishedRevision: draftRevision,
+      retryAvailableAt: cooldown.retryAvailableAt,
       warnings,
     },
   };
@@ -325,17 +366,20 @@ export async function retryDeployHook(env: Env, logger: Logger) {
   if (!snapshotRow) {
     return {
       status: 400 as const,
-      body: { error: 'Chưa có snapshot nào để chạy lại build.' },
+      retryAfterSec: undefined,
+      body: { error: 'Chưa có bản xuất bản nào để chạy lại.' },
     };
   }
 
-  const cooldown = await checkAndReservePublishCooldown(env);
+  const cooldown = await reservePublishCooldownAtomic(env);
   if (!cooldown.ok) {
     return {
       status: 429 as const,
+      retryAfterSec: cooldown.retryAfterSec,
       body: {
         error: `Vui lòng chờ ${cooldown.retryAfterSec} giây trước khi thử lại.`,
         retryAfterSec: cooldown.retryAfterSec,
+        retryAvailableAt: cooldown.retryAvailableAt,
       },
     };
   }
@@ -353,11 +397,13 @@ export async function retryDeployHook(env: Env, logger: Logger) {
 
     return {
       status: 200 as const,
+      retryAfterSec: undefined,
       body: {
         deployTriggered: true,
         deployStatus: 'triggered' as DeployStatus,
         deployError: null,
         deployTriggeredAt: hookResult.triggeredAt,
+        retryAvailableAt: cooldown.retryAvailableAt,
       },
     };
   }
@@ -372,10 +418,12 @@ export async function retryDeployHook(env: Env, logger: Logger) {
 
   return {
     status: 200 as const,
+    retryAfterSec: undefined,
     body: {
       deployTriggered: false,
       deployStatus: 'failed' as DeployStatus,
       deployError: hookResult.error,
+      retryAvailableAt: cooldown.retryAvailableAt,
     },
   };
 }

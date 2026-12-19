@@ -15,7 +15,7 @@ const { product } = Astro.props;
   data-id={product.id}
 >
   <div class="card-media">
-    <img src={product.coverUrl} alt={product.name} loading="lazy" />
+    <img src={product.coverUrl} alt={product.name} width="400" height="400" loading="lazy" decoding="async" />
     {product.maxDiscountPct > 0 && (
       <span class="badge-discount">-{product.maxDiscountPct}%</span>
     )}

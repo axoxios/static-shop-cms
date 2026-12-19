@@ -58,7 +58,7 @@ const metaDescription = product.description
 
   <article class="detail-card" data-default-image={gallery[0]} data-product-status={product.status}>
     <div>
-      <img id="main-image" src={initialImage} alt={product.name} class="main-image" />
+      <img id="main-image" src={initialImage} alt={product.name} class="main-image" width="840" height="840" fetchpriority="high" decoding="async" />
       {gallery.length > 1 && (
         <div class="thumb-strip" id="thumb-strip">
           {gallery.map((url, idx) => (
@@ -68,7 +68,7 @@ const metaDescription = product.description
               data-thumb-url={url}
               aria-label={`Ảnh ${idx + 1}`}
             >
-              <img src={url} alt={`${product.name} - ảnh ${idx + 1}`} loading="lazy" />
+              <img src={url} alt={`${product.name} - ảnh ${idx + 1}`} width="64" height="64" loading="lazy" decoding="async" />
             </button>
           ))}
         </div>

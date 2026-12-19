@@ -87,7 +87,7 @@ function calcDiscountPct(price: number, originalPrice: number | null): number {
  * - Discount badge `-XX%` uses the highest discount among active items (0 if out of stock).
  * - If all variants are out_of_stock (or product.status === 'out_of_stock'), mark out of stock.
  */
-function computeProduct(raw: RawProduct, categoryMap: Map<string, RawCategory>): ComputedProduct {
+export function computeProduct(raw: RawProduct, categoryMap: Map<string, RawCategory>): ComputedProduct {
   const cat = raw.category_id ? categoryMap.get(raw.category_id) : undefined;
   const coverUrl = raw.images[0]?.url || PLACEHOLDER_IMAGE;
 
@@ -128,7 +128,16 @@ export async function getCatalog(): Promise<ComputedCatalog> {
   return cachedPromise;
 }
 
-async function fetchAndComputeCatalog(): Promise<ComputedCatalog> {
+export function computeCatalog(raw: RawCatalogSnapshot): ComputedCatalog {
+  const categoryMap = new Map(raw.categories.map((c) => [c.id, c]));
+  return {
+    generatedAt: raw.generated_at,
+    categories: raw.categories,
+    products: raw.products.map((p) => computeProduct(p, categoryMap)),
+  };
+}
+
+export async function fetchAndComputeCatalog(): Promise<ComputedCatalog> {
   const workerUrl = (import.meta.env.WORKER_API_URL || process.env.WORKER_API_URL || '').trim().replace(/\/+$/g, '');
   const buildApiKey = (import.meta.env.BUILD_API_KEY || process.env.BUILD_API_KEY || '').trim();
 
@@ -148,11 +157,5 @@ async function fetchAndComputeCatalog(): Promise<ComputedCatalog> {
   }
 
   const raw = (await res.json()) as RawCatalogSnapshot;
-  const categoryMap = new Map(raw.categories.map((c) => [c.id, c]));
-
-  return {
-    generatedAt: raw.generated_at,
-    categories: raw.categories,
-    products: raw.products.map((p) => computeProduct(p, categoryMap)),
-  };
+  return computeCatalog(raw);
 }

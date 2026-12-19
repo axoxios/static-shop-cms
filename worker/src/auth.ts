@@ -77,7 +77,7 @@ function base32Decode(input: string): Uint8Array<ArrayBuffer> {
   return new Uint8Array(output);
 }
 
-async function generateTotpAtStep(secretBase32: string, step: number): Promise<string> {
+export async function generateTotpAtStep(secretBase32: string, step: number): Promise<string> {
   const keyBytes = base32Decode(secretBase32);
   const counter = new ArrayBuffer(8);
   const view = new DataView(counter);

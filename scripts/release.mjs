@@ -10,7 +10,9 @@ import path from 'node:path';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const PACKAGE_DIRS = ['worker', 'storefront', 'scripts'];
-const NPM = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+// Invoke npm through node + npm-cli.js: on Windows npm is npm.cmd, which Node >= 20
+// refuses to spawn without a shell, and shell:true would mangle commit messages.
+const NPM_CLI = path.resolve(path.dirname(process.execPath), 'node_modules/npm/bin/npm-cli.js');
 
 function fail(message) {
   console.error(`Lỗi: ${message}`);
@@ -19,6 +21,10 @@ function fail(message) {
 
 function run(cmd, args, cwd = ROOT) {
   return execFileSync(cmd, args, { cwd, encoding: 'utf8', shell: false });
+}
+
+function runNpm(args, cwd) {
+  return run(process.execPath, [NPM_CLI, ...args], cwd);
 }
 
 function main() {
@@ -53,7 +59,7 @@ function main() {
     const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
     pkg.version = version;
     fs.writeFileSync(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`);
-    run(NPM, ['install', '--package-lock-only', '--ignore-scripts', '--no-audit', '--no-fund'], path.join(ROOT, dir));
+    runNpm(['install', '--package-lock-only', '--ignore-scripts', '--no-audit', '--no-fund'], path.join(ROOT, dir));
   }
 
   const filesToAdd = PACKAGE_DIRS.flatMap((dir) => [

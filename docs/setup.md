@@ -33,9 +33,9 @@ npx wrangler r2 bucket create shop-cms-images
 1. Dán `database_id` vào `worker/wrangler.toml`.
 2. Trên dashboard Cloudflare R2, gắn **Custom Domain** cho bucket `shop-cms-images` (VD: `https://media.example.com`).
 3. Cập nhật `R2_PUBLIC_URL`, `ADMIN_ORIGIN` (VD: `https://admin.example.com`) và `LOG_LEVEL` (`info` cho prod) trong `worker/wrangler.toml`.
-4. Khởi tạo schema:
+4. Áp dụng migrations lên D1 production:
    ```bash
-   npm run db:init:remote
+   npm run db:migrate:remote
    ```
 5. Đặt secrets bắt buộc trên Worker:
    ```bash

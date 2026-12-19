@@ -1,13 +1,7 @@
--- Cloudflare D1 Schema for static-shop-cms
--- Idempotent initialization: wrangler d1 execute <DB_NAME> --file=./schema.sql
---
--- Design invariants (see DECISIONS.md):
---   - No `settings` table (branding lives in storefront/src/site.config.ts)
---   - No `deleted_at` columns (hard deletes only, guarded by explicit checks)
---   - `products.category_id` uses ON DELETE RESTRICT (no auto-nullify)
---   - Snapshot stores RAW catalog data only (derived fields computed in Astro)
+-- Cloudflare D1 migration 0001: initial schema
+-- Apply with: npm run db:migrate:local | npm run db:migrate:remote
+-- Do not edit a released migration; add NNNN_mo_ta.sql instead.
 
-PRAGMA foreign_keys = ON;
 
 CREATE TABLE IF NOT EXISTS categories (
   id TEXT PRIMARY KEY,

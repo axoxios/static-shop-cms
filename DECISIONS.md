@@ -47,7 +47,7 @@
 5. Sau đó mới gọi `POST PAGES_DEPLOY_HOOK_URL` (`AbortSignal.timeout(10000)` + `try/catch`).
 6. Nếu Deploy Hook lỗi: **KHÔNG rollback snapshot**, ghi `deploy_status = 'failed'` và thông điệp lỗi đã lọc sạch vào `deploy_error`. Admin hiển thị nút **"Thử lại build"** (`POST /api/admin/retry-deploy`) chỉ để gọi lại hook.
 
-**Hệ quả cho schema (`worker/schema.sql`):**
+**Hệ quả cho schema (`worker/migrations/0001_initial.sql`):**
 - Không có bảng `settings`.
 - Không có cột `deleted_at`.
 - `products.category_id` dùng `REFERENCES categories(id) ON DELETE RESTRICT`.

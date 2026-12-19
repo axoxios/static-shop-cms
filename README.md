@@ -37,7 +37,7 @@ static-shop-cms/
 ```bash
 cd scripts && npm install && node gen-totp.mjs --count 1 --issuer "MyShop" --label "admin"
 cd ../worker && npm install && cp wrangler.toml.example wrangler.toml && cp .dev.vars.example .dev.vars
-npm run db:init:local
+npm run db:migrate:local
 # Mở .dev.vars, điền chuỗi TOTP_SECRETS vừa sinh + JWT_SECRET + BUILD_API_KEY
 npm run dev
 # Terminal mới:

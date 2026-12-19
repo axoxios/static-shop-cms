@@ -27,7 +27,7 @@ sequenceDiagram
 
 ## Thiết kế Database (Cloudflare D1)
 
-Schema nằm tại `worker/schema.sql`, không có bảng `settings` và không có cột `deleted_at`:
+Schema được quản lý bằng D1 migrations trong `worker/migrations/` (hiện tại `0001_initial.sql`), không có bảng `settings` và không có cột `deleted_at`:
 
 - **`categories`**: danh mục sản phẩm (`id`, `name`, `slug` UNIQUE, `sort_order`).
 - **`products`**: thông tin sản phẩm (`category_id` tham chiếu `categories(id) ON DELETE RESTRICT`, `status`: `active` | `out_of_stock` | `hidden`).
@@ -46,6 +46,13 @@ Snapshot trong D1 chỉ chứa dữ liệu thô (`status != 'hidden'`). Toàn b�
 - **Badge `-XX%`:** lấy mức giảm cao nhất trong các biến thể `active`.
 - **Hết hàng:** hiển thị nhãn `Hết hàng` khi `product.status === 'out_of_stock'` hoặc toàn bộ biến thể đều `out_of_stock`. Không đẩy sản phẩm hết hàng xuống cuối danh sách.
 - **Ảnh placeholder:** dùng `/placeholder-product.svg` khi sản phẩm chưa có ảnh.
+
+## Quy ước thay đổi schema
+
+- Mọi thay đổi schema từ nay là một file mới `worker/migrations/NNNN_mo_ta.sql` (số thứ tự tăng dần, ví dụ `0002_add_...sql`).
+- **Không sửa** migration đã phát hành — mỗi file là lịch sử bất biến.
+- Áp dụng local bằng `npm run db:migrate:local`, production bằng `npm run db:migrate:remote`.
+- Test và restore drill đều dùng chính thư mục `worker/migrations/`.
 
 ## Chính sách R2
 

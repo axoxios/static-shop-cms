@@ -61,18 +61,11 @@ const absoluteOgImage =
           <img src={siteConfig.logo} alt={siteConfig.name} class="brand-logo" />
           <span>{siteConfig.name}</span>
         </a>
-        {
-          showSearch && (
-            <div class="header-search">
-              <input
-                id="search-input"
-                type="search"
-                placeholder="Tìm kiếm sản phẩm..."
-                aria-label="Tìm kiếm sản phẩm"
-              />
-            </div>
-          )
-        }
+        {showSearch && (
+          <div class="header-search">
+            <input id="search-input" type="search" placeholder="Tìm kiếm sản phẩm..." aria-label="Tìm kiếm sản phẩm" />
+          </div>
+        )}
       </div>
     </header>
 

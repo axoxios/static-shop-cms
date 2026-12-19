@@ -39,7 +39,7 @@ describe('fetchAndComputeCatalog', () => {
     vi.stubEnv('WORKER_API_URL', '');
     vi.stubEnv('BUILD_API_KEY', '');
     await expect(fetchAndComputeCatalog()).rejects.toThrow(
-      '[catalog] Missing required WORKER_API_URL or BUILD_API_KEY. Refusing to deploy an empty storefront.'
+      '[catalog] Missing required WORKER_API_URL or BUILD_API_KEY. Refusing to deploy an empty storefront.',
     );
   });
 
@@ -63,10 +63,8 @@ describe('fetchAndComputeCatalog', () => {
     vi.stubEnv('BUILD_API_KEY', 'key');
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => new Response('err', { status: 500 }))
+      vi.fn(async () => new Response('err', { status: 500 })),
     );
-    await expect(fetchAndComputeCatalog()).rejects.toThrow(
-      '[catalog] Failed to fetch /api/build/catalog: HTTP 500'
-    );
+    await expect(fetchAndComputeCatalog()).rejects.toThrow('[catalog] Failed to fetch /api/build/catalog: HTTP 500');
   });
 });

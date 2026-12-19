@@ -204,7 +204,12 @@ describe('GET /api/build/catalog', () => {
     const env = makeEnv();
     const res = await app.request('/api/build/catalog', { headers: { 'x-api-key': TEST_BUILD_API_KEY } }, env);
     expect(res.status).toBe(200);
-    const body = (await res.json()) as { version: number; categories: unknown[]; products: unknown[]; generated_at: string };
+    const body = (await res.json()) as {
+      version: number;
+      categories: unknown[];
+      products: unknown[];
+      generated_at: string;
+    };
     expect(body.version).toBe(1);
     expect(body.categories).toEqual([]);
     expect(body.products).toEqual([]);

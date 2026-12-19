@@ -145,7 +145,7 @@ export async function fetchAndComputeCatalog(): Promise<ComputedCatalog> {
 
   if (!workerUrl || !buildApiKey) {
     throw new Error(
-      '[catalog] Missing required WORKER_API_URL or BUILD_API_KEY. Refusing to deploy an empty storefront.'
+      '[catalog] Missing required WORKER_API_URL or BUILD_API_KEY. Refusing to deploy an empty storefront.',
     );
   }
 

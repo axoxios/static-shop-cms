@@ -17,9 +17,7 @@ const logger = createLogger('error');
 async function insertOversizedProducts(env: Env): Promise<void> {
   const description = 'x'.repeat(700_000);
   for (let i = 0; i < 4; i++) {
-    await env.DB.prepare(
-      `INSERT INTO products (id, slug, name, base_price, description) VALUES (?, ?, ?, ?, ?)`,
-    )
+    await env.DB.prepare(`INSERT INTO products (id, slug, name, base_price, description) VALUES (?, ?, ?, ?, ?)`)
       .bind(`big-${i}`, `big-${i}`, `Big ${i}`, 1000, description)
       .run();
   }
@@ -33,15 +31,15 @@ describe('publish cooldown', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     const post = () =>
-      app.request(
-        '/api/admin/publish',
-        { method: 'POST', headers: { Cookie: cookie, Origin: env.ADMIN_ORIGIN } },
-        env,
-      );
+      app.request('/api/admin/publish', { method: 'POST', headers: { Cookie: cookie, Origin: env.ADMIN_ORIGIN } }, env);
 
     const first = await post();
     expect(first.status).toBe(200);
-    const firstBody = (await first.json()) as { deployTriggered: boolean; deployStatus: string; snapshotSaved: boolean };
+    const firstBody = (await first.json()) as {
+      deployTriggered: boolean;
+      deployStatus: string;
+      snapshotSaved: boolean;
+    };
     expect(firstBody.snapshotSaved).toBe(true);
     expect(firstBody.deployTriggered).toBe(true);
     expect(firstBody.deployStatus).toBe('triggered');
@@ -137,7 +135,10 @@ describe('snapshot write ordering and deploy hook failures', () => {
 
   it('records HTTP failures from the deploy hook', async () => {
     const env = makeEnv();
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('err', { status: 500 })));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('err', { status: 500 })),
+    );
 
     const res = await executePublish(env, logger);
     expect(res.status).toBe(200);
@@ -184,7 +185,10 @@ describe('retryDeployHook', () => {
       .bind(String(Date.now() - 31_000))
       .run();
 
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('ok', { status: 200 })));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('ok', { status: 200 })),
+    );
     const res = await retryDeployHook(env, logger);
     expect(res.status).toBe(200);
     if (res.status === 200) {
@@ -209,7 +213,10 @@ describe('retryDeployHook', () => {
 
   it('enforces the cooldown on retry', async () => {
     const env = makeEnv();
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('ok', { status: 200 })));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('ok', { status: 200 })),
+    );
 
     const first = await retryDeployHook(env, logger);
     expect(first.status).toBe(400);

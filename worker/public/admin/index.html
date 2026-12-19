@@ -24,7 +24,10 @@
     <div class="center-screen" x-show="!loading && !authConfigured" x-cloak>
       <div class="card card-narrow">
         <h1>Chưa cấu hình bảo mật</h1>
-        <p class="alert alert-error" x-text="authConfigError || 'Máy chủ chưa cấu hình mã bảo mật 2FA hoặc khóa phiên.'"></p>
+        <p
+          class="alert alert-error"
+          x-text="authConfigError || 'Máy chủ chưa cấu hình mã bảo mật 2FA hoặc khóa phiên.'"
+        ></p>
         <p class="muted">
           Hệ thống không cho phép bỏ qua bước đăng nhập. Vui lòng thiết lập <code>TOTP_SECRETS</code> và
           <code>JWT_SECRET</code> (tối thiểu 32 ký tự) trước khi sử dụng.
@@ -78,22 +81,29 @@
             :disabled="retryingDeploy || retryCountdownSec > 0"
             @click="retryDeploy()"
           >
-            <span x-text="retryingDeploy ? 'Đang gửi lại...' : (retryCountdownSec > 0 ? 'Thử lại (' + retryCountdownSec + 's)' : 'Thử lại cập nhật')"></span>
+            <span
+              x-text="retryingDeploy ? 'Đang gửi lại...' : (retryCountdownSec > 0 ? 'Thử lại (' + retryCountdownSec + 's)' : 'Thử lại cập nhật')"
+            ></span>
           </button>
           <button class="btn btn-primary" :disabled="publishing || retryCountdownSec > 0" @click="publish()">
-            <span x-text="publishing ? 'Đang xuất bản...' : (retryCountdownSec > 0 ? 'Chờ ' + retryCountdownSec + 's' : 'Xuất bản')"></span>
+            <span
+              x-text="publishing ? 'Đang xuất bản...' : (retryCountdownSec > 0 ? 'Chờ ' + retryCountdownSec + 's' : 'Xuất bản')"
+            ></span>
           </button>
           <button class="btn btn-ghost" @click="logout()">Đăng xuất</button>
         </div>
       </header>
 
       <!-- Publish status banner -->
-      <div class="status-bar" x-show="publishStatus.publishedAt || publishStatus.deployError || publishStatus.productsWithoutImages.length > 0">
+      <div
+        class="status-bar"
+        x-show="publishStatus.publishedAt || publishStatus.deployError || publishStatus.productsWithoutImages.length > 0"
+      >
         <div class="status-line">
           <template x-if="publishStatus.publishedAt">
             <span class="muted">
-              Bản lưu gần nhất: <strong x-text="formatDate(publishStatus.publishedAt)"></strong>
-              · Trạng thái website: <strong x-text="deployStatusLabel(publishStatus.deployStatus)"></strong>
+              Bản lưu gần nhất: <strong x-text="formatDate(publishStatus.publishedAt)"></strong> · Trạng thái website:
+              <strong x-text="deployStatusLabel(publishStatus.deployStatus)"></strong>
             </span>
           </template>
           <template x-if="publishStatus.deployError">
@@ -102,8 +112,8 @@
         </div>
         <div class="alert alert-warn status-warn" x-show="publishStatus.productsWithoutImages.length > 0">
           <strong>Lưu ý (không chặn xuất bản):</strong>
-          Có <span x-text="publishStatus.productsWithoutImages.length"></span> sản phẩm chưa có ảnh (sẽ dùng ảnh mặc định):
-          <span x-text="publishStatus.productsWithoutImages.map(p => p.name).join(', ')"></span>.
+          Có <span x-text="publishStatus.productsWithoutImages.length"></span> sản phẩm chưa có ảnh (sẽ dùng ảnh mặc
+          định): <span x-text="publishStatus.productsWithoutImages.map(p => p.name).join(', ')"></span>.
         </div>
       </div>
 
@@ -132,9 +142,20 @@
       </nav>
 
       <!-- Products Tab -->
-      <main class="container" x-show="tab === 'products'" id="panel-products" role="tabpanel" aria-labelledby="tab-products">
+      <main
+        class="container"
+        x-show="tab === 'products'"
+        id="panel-products"
+        role="tabpanel"
+        aria-labelledby="tab-products"
+      >
         <div class="toolbar">
-          <input class="search-input" type="search" placeholder="Tìm tên hoặc slug sản phẩm..." x-model="productSearch" />
+          <input
+            class="search-input"
+            type="search"
+            placeholder="Tìm tên hoặc slug sản phẩm..."
+            x-model="productSearch"
+          />
           <button class="btn btn-primary" @click="openNewProduct()">+ Thêm sản phẩm</button>
         </div>
 
@@ -160,11 +181,7 @@
                 <tr>
                   <td>
                     <div class="prod-cell">
-                      <img
-                        class="thumb"
-                        :src="p.images[0] ? p.images[0].url : placeholderSvg"
-                        alt=""
-                      />
+                      <img class="thumb" :src="p.images[0] ? p.images[0].url : placeholderSvg" alt="" />
                       <div>
                         <div class="prod-name" x-text="p.name"></div>
                         <div class="muted small" x-text="'/san-pham/' + p.slug + '/'"></div>
@@ -190,7 +207,13 @@
       </main>
 
       <!-- Categories Tab -->
-      <main class="container" x-show="tab === 'categories'" id="panel-categories" role="tabpanel" aria-labelledby="tab-categories">
+      <main
+        class="container"
+        x-show="tab === 'categories'"
+        id="panel-categories"
+        role="tabpanel"
+        aria-labelledby="tab-categories"
+      >
         <div class="card cat-form-card">
           <h2 x-text="editingCategoryId ? 'Sửa danh mục' : 'Thêm danh mục'"></h2>
           <form class="inline-form" @submit.prevent="saveCategory()">
@@ -198,7 +221,9 @@
             <input type="text" placeholder="Slug (tự tạo nếu để trống)" x-model="catForm.slug" />
             <input type="number" min="0" placeholder="Thứ tự" x-model.number="catForm.sort_order" />
             <button type="submit" class="btn btn-primary" x-text="editingCategoryId ? 'Cập nhật' : 'Thêm'"></button>
-            <button type="button" class="btn btn-ghost" x-show="editingCategoryId" @click="resetCategoryForm()">Hủy</button>
+            <button type="button" class="btn btn-ghost" x-show="editingCategoryId" @click="resetCategoryForm()">
+              Hủy
+            </button>
           </form>
         </div>
 
@@ -299,10 +324,19 @@
               <h3>Ảnh sản phẩm (Gallery)</h3>
               <label class="btn btn-sm btn-secondary upload-btn">
                 <span x-text="uploading ? 'Đang tải...' : '+ Tải ảnh lên'"></span>
-                <input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden @change="uploadFiles($event)" :disabled="uploading" />
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  multiple
+                  hidden
+                  @change="uploadFiles($event)"
+                  :disabled="uploading"
+                />
               </label>
             </div>
-            <p class="muted small">JPG/PNG/WebP tối đa 5 MB/ảnh. Ảnh đầu tiên làm ảnh bìa (khuyến nghị JPG/PNG 1200×630 cho Zalo/FB).</p>
+            <p class="muted small">
+              JPG/PNG/WebP tối đa 5 MB/ảnh. Ảnh đầu tiên làm ảnh bìa (khuyến nghị JPG/PNG 1200×630 cho Zalo/FB).
+            </p>
             <div class="gallery-list">
               <template x-for="(img, idx) in form.images" :key="img.r2_key">
                 <div class="gallery-item">
@@ -310,9 +344,35 @@
                   <div class="gallery-controls">
                     <span class="muted small" x-text="idx === 0 ? 'Ảnh bìa' : '#' + (idx + 1)"></span>
                     <div class="gallery-btns">
-                      <button type="button" class="btn btn-sm btn-ghost" @click="moveImage(idx, -1)" :disabled="idx === 0" title="Đưa lên" aria-label="Đưa lên">↑</button>
-                      <button type="button" class="btn btn-sm btn-ghost" @click="moveImage(idx, 1)" :disabled="idx === form.images.length - 1" title="Đưa xuống" aria-label="Đưa xuống">↓</button>
-                      <button type="button" class="btn btn-sm btn-danger" @click="removeImage(idx)" title="Gỡ ảnh" aria-label="Gỡ ảnh">✕</button>
+                      <button
+                        type="button"
+                        class="btn btn-sm btn-ghost"
+                        @click="moveImage(idx, -1)"
+                        :disabled="idx === 0"
+                        title="Đưa lên"
+                        aria-label="Đưa lên"
+                      >
+                        ↑
+                      </button>
+                      <button
+                        type="button"
+                        class="btn btn-sm btn-ghost"
+                        @click="moveImage(idx, 1)"
+                        :disabled="idx === form.images.length - 1"
+                        title="Đưa xuống"
+                        aria-label="Đưa xuống"
+                      >
+                        ↓
+                      </button>
+                      <button
+                        type="button"
+                        class="btn btn-sm btn-danger"
+                        @click="removeImage(idx)"
+                        title="Gỡ ảnh"
+                        aria-label="Gỡ ảnh"
+                      >
+                        ✕
+                      </button>
                     </div>
                   </div>
                 </div>
@@ -352,11 +412,22 @@
                   <select :value="v.r2_key || ''" @change="pickVariantImage(v, $event.target.value)">
                     <option value="">Ảnh mặc định</option>
                     <template x-for="(img, imgIdx) in form.images" :key="img.r2_key">
-                      <option :value="img.r2_key" x-text="'Ảnh #' + (imgIdx + 1) + (imgIdx === 0 ? ' (Bìa)' : '')"></option>
+                      <option
+                        :value="img.r2_key"
+                        x-text="'Ảnh #' + (imgIdx + 1) + (imgIdx === 0 ? ' (Bìa)' : '')"
+                      ></option>
                     </template>
                   </select>
                 </label>
-                <button type="button" class="btn btn-sm btn-danger variant-del" @click="form.variants.splice(idx, 1)" title="Xóa biến thể" aria-label="Xóa biến thể">✕</button>
+                <button
+                  type="button"
+                  class="btn btn-sm btn-danger variant-del"
+                  @click="form.variants.splice(idx, 1)"
+                  title="Xóa biến thể"
+                  aria-label="Xóa biến thể"
+                >
+                  ✕
+                </button>
               </div>
             </template>
           </section>
@@ -371,7 +442,15 @@
               <div class="spec-row">
                 <input type="text" placeholder="Tên thông số (VD: Chất liệu)" x-model="s.label" />
                 <input type="text" placeholder="Giá trị (VD: Cotton 100%)" x-model="s.value" />
-                <button type="button" class="btn btn-sm btn-danger" @click="form.specs.splice(idx, 1)" title="Xóa thông số" aria-label="Xóa thông số">✕</button>
+                <button
+                  type="button"
+                  class="btn btn-sm btn-danger"
+                  @click="form.specs.splice(idx, 1)"
+                  title="Xóa thông số"
+                  aria-label="Xóa thông số"
+                >
+                  ✕
+                </button>
               </div>
             </template>
           </section>
@@ -392,16 +471,14 @@
       <div class="modal" role="dialog" aria-modal="true" aria-labelledby="preview-modal-title">
         <div class="modal-header">
           <h2 id="preview-modal-title">Xem trước sản phẩm</h2>
-          <button class="btn btn-ghost" @click="previewModalOpen = false" aria-label="Đóng" x-ref="previewCloseBtn">✕</button>
+          <button class="btn btn-ghost" @click="previewModalOpen = false" aria-label="Đóng" x-ref="previewCloseBtn">
+            ✕
+          </button>
         </div>
         <div class="modal-body" x-show="previewItem">
           <div class="preview-layout">
             <div>
-              <img
-                class="preview-img"
-                :src="previewActiveImage || placeholderSvg"
-                alt=""
-              />
+              <img class="preview-img" :src="previewActiveImage || placeholderSvg" alt="" />
               <div class="preview-thumbs" x-show="(previewItem?.images?.length || 0) > 1">
                 <template x-for="(img, idx) in (previewItem?.images || [])" :key="idx">
                   <button
@@ -416,15 +493,27 @@
               </div>
             </div>
             <div>
-              <span class="badge" :class="statusClass(previewSummary(previewItem).effectiveOutOfStock ? 'out_of_stock' : (previewItem?.status || 'active'))" x-text="previewSummary(previewItem).badgeText"></span>
+              <span
+                class="badge"
+                :class="statusClass(previewSummary(previewItem).effectiveOutOfStock ? 'out_of_stock' : (previewItem?.status || 'active'))"
+                x-text="previewSummary(previewItem).badgeText"
+              ></span>
               <h3 x-text="previewItem?.name || ''"></h3>
               <div class="preview-price-row">
                 <span class="preview-price" x-text="'Giá từ ' + formatVnd(previewSummary(previewItem).minPrice)"></span>
-                <span class="badge badge-discount-inline" x-show="previewSummary(previewItem).maxDiscountPct > 0" x-text="'-' + previewSummary(previewItem).maxDiscountPct + '%'"></span>
+                <span
+                  class="badge badge-discount-inline"
+                  x-show="previewSummary(previewItem).maxDiscountPct > 0"
+                  x-text="'-' + previewSummary(previewItem).maxDiscountPct + '%'"
+                ></span>
               </div>
               <div class="preview-variants" x-show="previewItem?.variants?.length > 0">
                 <template x-for="(v, idx) in (previewItem?.variants || [])" :key="idx">
-                  <span class="chip" :class="{ muted: v.status === 'out_of_stock' }" x-text="v.name + (v.status === 'out_of_stock' ? ' (Hết hàng)' : '')"></span>
+                  <span
+                    class="chip"
+                    :class="{ muted: v.status === 'out_of_stock' }"
+                    x-text="v.name + (v.status === 'out_of_stock' ? ' (Hết hàng)' : '')"
+                  ></span>
                 </template>
               </div>
             </div>

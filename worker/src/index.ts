@@ -37,7 +37,10 @@ function slugify(input: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
-function parseNonNegativeInt(value: unknown, fieldName: string): { ok: true; value: number } | { ok: false; error: string } {
+function parseNonNegativeInt(
+  value: unknown,
+  fieldName: string,
+): { ok: true; value: number } | { ok: false; error: string } {
   const n = Number(value);
   if (value === '' || value === null || value === undefined || !Number.isFinite(n) || n < 0) {
     return { ok: false, error: `${fieldName} phải là số không âm hợp lệ.` };
@@ -47,7 +50,7 @@ function parseNonNegativeInt(value: unknown, fieldName: string): { ok: true; val
 
 function parseNullableNonNegativeInt(
   value: unknown,
-  fieldName: string
+  fieldName: string,
 ): { ok: true; value: number | null } | { ok: false; error: string } {
   if (value === null || value === undefined || value === '') {
     return { ok: true, value: null };
@@ -79,7 +82,7 @@ function isVariantStatus(value: unknown): value is VariantStatus {
 async function bumpDraftRevisionStmt(env: Env): Promise<D1PreparedStatement> {
   return env.DB.prepare(
     `INSERT INTO meta (key, value) VALUES ('draft_revision', '1')
-     ON CONFLICT(key) DO UPDATE SET value = CAST(CAST(value AS INTEGER) + 1 AS TEXT)`
+     ON CONFLICT(key) DO UPDATE SET value = CAST(CAST(value AS INTEGER) + 1 AS TEXT)`,
   );
 }
 
@@ -93,13 +96,19 @@ async function loadProductsFull(env: Env, singleId?: string): Promise<ProductFul
 
   const [imgs, specs, vars] = await Promise.all([
     singleId
-      ? env.DB.prepare(`SELECT * FROM product_images WHERE product_id = ? ORDER BY sort_order ASC`).bind(singleId).all<ProductImageRecord>()
+      ? env.DB.prepare(`SELECT * FROM product_images WHERE product_id = ? ORDER BY sort_order ASC`)
+          .bind(singleId)
+          .all<ProductImageRecord>()
       : env.DB.prepare(`SELECT * FROM product_images ORDER BY sort_order ASC`).all<ProductImageRecord>(),
     singleId
-      ? env.DB.prepare(`SELECT * FROM product_specs WHERE product_id = ? ORDER BY sort_order ASC`).bind(singleId).all<ProductSpecRecord>()
+      ? env.DB.prepare(`SELECT * FROM product_specs WHERE product_id = ? ORDER BY sort_order ASC`)
+          .bind(singleId)
+          .all<ProductSpecRecord>()
       : env.DB.prepare(`SELECT * FROM product_specs ORDER BY sort_order ASC`).all<ProductSpecRecord>(),
     singleId
-      ? env.DB.prepare(`SELECT * FROM product_variants WHERE product_id = ? ORDER BY sort_order ASC`).bind(singleId).all<ProductVariantRecord>()
+      ? env.DB.prepare(`SELECT * FROM product_variants WHERE product_id = ? ORDER BY sort_order ASC`)
+          .bind(singleId)
+          .all<ProductVariantRecord>()
       : env.DB.prepare(`SELECT * FROM product_variants ORDER BY sort_order ASC`).all<ProductVariantRecord>(),
   ]);
 
@@ -171,9 +180,9 @@ app.get('/api/build/catalog', async (c) => {
     return c.json({ error: 'Unauthorized' }, 401);
   }
 
-  const row = await c.env.DB.prepare(
-    `SELECT payload_json FROM publish_snapshots WHERE id = 'current'`
-  ).first<{ payload_json: string }>();
+  const row = await c.env.DB.prepare(`SELECT payload_json FROM publish_snapshots WHERE id = 'current'`).first<{
+    payload_json: string;
+  }>();
 
   if (!row) {
     return c.json({
@@ -278,7 +287,7 @@ app.get('/api/admin/categories', async (c) => {
   const res = await c.env.DB.prepare(
     `SELECT c.*, (SELECT COUNT(*) FROM products p WHERE p.category_id = c.id) AS product_count
      FROM categories c
-     ORDER BY c.sort_order ASC, c.name ASC`
+     ORDER BY c.sort_order ASC, c.name ASC`,
   ).all<CategoryRecord & { product_count: number }>();
   return c.json({ categories: res.results });
 });
@@ -310,7 +319,7 @@ app.post('/api/admin/categories', async (c) => {
         id,
         name,
         slug,
-        sortOrderRes.value
+        sortOrderRes.value,
       ),
       await bumpDraftRevisionStmt(c.env),
     ]);
@@ -355,7 +364,7 @@ app.put('/api/admin/categories/:id', async (c) => {
         name,
         slug,
         sortOrderRes.value,
-        id
+        id,
       ),
       await bumpDraftRevisionStmt(c.env),
     ]);
@@ -440,7 +449,7 @@ async function writeProductTransaction(
   env: Env,
   id: string,
   body: ProductWriteInput,
-  isCreate: boolean
+  isCreate: boolean,
 ): Promise<{ status: 200 | 201; product: ProductFull } | { status: 400 | 404 | 409; error: string }> {
   const existing = isCreate
     ? null
@@ -455,8 +464,7 @@ async function writeProductTransaction(
   const slug = slugify(String(body.slug ?? existing?.slug ?? '') || name);
   if (!slug) return { status: 400, error: 'Slug sản phẩm không hợp lệ.' };
 
-  const categoryId =
-    body.category_id === undefined ? (existing?.category_id ?? null) : body.category_id || null;
+  const categoryId = body.category_id === undefined ? (existing?.category_id ?? null) : body.category_id || null;
 
   if (categoryId) {
     const cat = await env.DB.prepare(`SELECT id FROM categories WHERE id = ?`).bind(categoryId).first();
@@ -551,16 +559,38 @@ async function writeProductTransaction(
     stmts.push(
       env.DB.prepare(
         `INSERT INTO products (id, slug, name, category_id, base_price, original_price, description, status, sort_order, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      ).bind(id, slug, name, categoryId, basePriceRes.value, originalPriceRes.value, description, status, sortOrderRes.value, updatedAt)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).bind(
+        id,
+        slug,
+        name,
+        categoryId,
+        basePriceRes.value,
+        originalPriceRes.value,
+        description,
+        status,
+        sortOrderRes.value,
+        updatedAt,
+      ),
     );
   } else {
     stmts.push(
       env.DB.prepare(
         `UPDATE products
          SET slug = ?, name = ?, category_id = ?, base_price = ?, original_price = ?, description = ?, status = ?, sort_order = ?, updated_at = ?
-         WHERE id = ?`
-      ).bind(slug, name, categoryId, basePriceRes.value, originalPriceRes.value, description, status, sortOrderRes.value, updatedAt, id)
+         WHERE id = ?`,
+      ).bind(
+        slug,
+        name,
+        categoryId,
+        basePriceRes.value,
+        originalPriceRes.value,
+        description,
+        status,
+        sortOrderRes.value,
+        updatedAt,
+        id,
+      ),
     );
   }
 
@@ -569,8 +599,8 @@ async function writeProductTransaction(
     images.forEach((img, idx) => {
       stmts.push(
         env.DB.prepare(
-          `INSERT INTO product_images (id, product_id, r2_key, url, sort_order) VALUES (?, ?, ?, ?, ?)`
-        ).bind(img.id || crypto.randomUUID(), id, String(img.r2_key), String(img.url), img.sort_order ?? idx)
+          `INSERT INTO product_images (id, product_id, r2_key, url, sort_order) VALUES (?, ?, ?, ?, ?)`,
+        ).bind(img.id || crypto.randomUUID(), id, String(img.r2_key), String(img.url), img.sort_order ?? idx),
       );
     });
   }
@@ -583,8 +613,8 @@ async function writeProductTransaction(
       if (!label && !value) return;
       stmts.push(
         env.DB.prepare(
-          `INSERT INTO product_specs (id, product_id, label, value, sort_order) VALUES (?, ?, ?, ?, ?)`
-        ).bind(s.id || crypto.randomUUID(), id, label, value, s.sort_order ?? idx)
+          `INSERT INTO product_specs (id, product_id, label, value, sort_order) VALUES (?, ?, ?, ?, ?)`,
+        ).bind(s.id || crypto.randomUUID(), id, label, value, s.sort_order ?? idx),
       );
     });
   }
@@ -599,7 +629,7 @@ async function writeProductTransaction(
         env.DB.prepare(
           `INSERT INTO product_variants
             (id, product_id, name, price, original_price, r2_key, image_url, status, sort_order)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         ).bind(
           v.id || crypto.randomUUID(),
           id,
@@ -609,8 +639,8 @@ async function writeProductTransaction(
           v.r2_key ? String(v.r2_key) : null,
           v.image_url ? String(v.image_url) : null,
           isVariantStatus(v.status) ? v.status : 'active',
-          v.sort_order ?? idx
-        )
+          v.sort_order ?? idx,
+        ),
       );
     });
   }

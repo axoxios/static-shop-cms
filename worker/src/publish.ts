@@ -40,7 +40,7 @@ export async function getPublishStatus(env: Env): Promise<PublishStatusPayload> 
     }>(),
     env.DB.prepare(
       `SELECT published_revision, published_at, deploy_status, deploy_error, deploy_triggered_at
-       FROM publish_snapshots WHERE id = 'current'`
+       FROM publish_snapshots WHERE id = 'current'`,
     ).first<{
       published_revision: number;
       published_at: string;
@@ -53,7 +53,7 @@ export async function getPublishStatus(env: Env): Promise<PublishStatusPayload> 
        FROM products p
        WHERE p.status != 'hidden'
          AND NOT EXISTS (SELECT 1 FROM product_images pi WHERE pi.product_id = p.id)
-       ORDER BY p.sort_order ASC, p.name ASC`
+       ORDER BY p.sort_order ASC, p.name ASC`,
     ).all<{ id: string; name: string }>(),
   ]);
 
@@ -83,33 +83,35 @@ async function buildRawSnapshot(env: Env): Promise<{
 }> {
   const [metaRev, cats, prods, imgs, specs, vars] = await Promise.all([
     env.DB.prepare(`SELECT value FROM meta WHERE key = 'draft_revision'`).first<{ value: string }>(),
-    env.DB.prepare(`SELECT id, name, slug, sort_order, created_at FROM categories ORDER BY sort_order ASC, name ASC`).all<CategoryRecord>(),
+    env.DB.prepare(
+      `SELECT id, name, slug, sort_order, created_at FROM categories ORDER BY sort_order ASC, name ASC`,
+    ).all<CategoryRecord>(),
     env.DB.prepare(
       `SELECT id, slug, name, category_id, base_price, original_price, description, status, sort_order, updated_at
        FROM products
        WHERE status != 'hidden'
-       ORDER BY sort_order ASC, updated_at DESC`
+       ORDER BY sort_order ASC, updated_at DESC`,
     ).all<ProductRecord>(),
     env.DB.prepare(
       `SELECT pi.id, pi.product_id, pi.r2_key, pi.url, pi.sort_order
        FROM product_images pi
        INNER JOIN products p ON p.id = pi.product_id
        WHERE p.status != 'hidden'
-       ORDER BY pi.sort_order ASC`
+       ORDER BY pi.sort_order ASC`,
     ).all<ProductImageRecord>(),
     env.DB.prepare(
       `SELECT ps.id, ps.product_id, ps.label, ps.value, ps.sort_order
        FROM product_specs ps
        INNER JOIN products p ON p.id = ps.product_id
        WHERE p.status != 'hidden'
-       ORDER BY ps.sort_order ASC`
+       ORDER BY ps.sort_order ASC`,
     ).all<ProductSpecRecord>(),
     env.DB.prepare(
       `SELECT pv.id, pv.product_id, pv.name, pv.price, pv.original_price, pv.r2_key, pv.image_url, pv.status, pv.sort_order
        FROM product_variants pv
        INNER JOIN products p ON p.id = pv.product_id
        WHERE p.status != 'hidden'
-       ORDER BY pv.sort_order ASC`
+       ORDER BY pv.sort_order ASC`,
     ).all<ProductVariantRecord>(),
   ]);
 
@@ -196,7 +198,7 @@ async function buildRawSnapshot(env: Env): Promise<{
 
 async function triggerPagesDeployHook(
   env: Env,
-  logger: Logger
+  logger: Logger,
 ): Promise<{ ok: true; triggeredAt: string } | { ok: false; error: string }> {
   const hookUrl = env.PAGES_DEPLOY_HOOK_URL?.trim();
   if (!hookUrl) {
@@ -226,14 +228,14 @@ async function triggerPagesDeployHook(
  * Atomic conditional SQL cooldown reservation so concurrent calls cannot bypass 30s lockout.
  */
 async function reservePublishCooldownAtomic(
-  env: Env
+  env: Env,
 ): Promise<{ ok: true; retryAvailableAt: number } | { ok: false; retryAfterSec: number; retryAvailableAt: number }> {
   const now = Date.now();
   const threshold = now - PUBLISH_COOLDOWN_MS;
 
   await env.DB.prepare(`INSERT OR IGNORE INTO meta (key, value) VALUES ('last_publish_attempt_at', '0')`).run();
   const updateRes = await env.DB.prepare(
-    `UPDATE meta SET value = ? WHERE key = 'last_publish_attempt_at' AND CAST(value AS INTEGER) <= ?`
+    `UPDATE meta SET value = ? WHERE key = 'last_publish_attempt_at' AND CAST(value AS INTEGER) <= ?`,
   )
     .bind(String(now), threshold)
     .run();
@@ -290,7 +292,7 @@ export async function executePublish(env: Env, logger: Logger) {
   await env.DB.prepare(
     `INSERT OR REPLACE INTO publish_snapshots
       (id, payload_json, published_revision, published_at, deploy_status, deploy_error, deploy_triggered_at)
-     VALUES ('current', ?, ?, ?, 'idle', NULL, NULL)`
+     VALUES ('current', ?, ?, ?, 'idle', NULL, NULL)`,
   )
     .bind(payloadJson, draftRevision, publishedAt)
     .run();
@@ -310,7 +312,7 @@ export async function executePublish(env: Env, logger: Logger) {
     await env.DB.prepare(
       `UPDATE publish_snapshots
        SET deploy_status = 'triggered', deploy_error = NULL, deploy_triggered_at = ?
-       WHERE id = 'current'`
+       WHERE id = 'current'`,
     )
       .bind(hookResult.triggeredAt)
       .run();
@@ -334,7 +336,7 @@ export async function executePublish(env: Env, logger: Logger) {
   await env.DB.prepare(
     `UPDATE publish_snapshots
      SET deploy_status = 'failed', deploy_error = ?
-     WHERE id = 'current'`
+     WHERE id = 'current'`,
   )
     .bind(hookResult.error)
     .run();
@@ -360,7 +362,7 @@ export async function executePublish(env: Env, logger: Logger) {
  */
 export async function retryDeployHook(env: Env, logger: Logger) {
   const snapshotRow = await env.DB.prepare(
-    `SELECT published_revision, published_at FROM publish_snapshots WHERE id = 'current'`
+    `SELECT published_revision, published_at FROM publish_snapshots WHERE id = 'current'`,
   ).first<{ published_revision: number; published_at: string }>();
 
   if (!snapshotRow) {
@@ -390,7 +392,7 @@ export async function retryDeployHook(env: Env, logger: Logger) {
     await env.DB.prepare(
       `UPDATE publish_snapshots
        SET deploy_status = 'triggered', deploy_error = NULL, deploy_triggered_at = ?
-       WHERE id = 'current'`
+       WHERE id = 'current'`,
     )
       .bind(hookResult.triggeredAt)
       .run();
@@ -411,7 +413,7 @@ export async function retryDeployHook(env: Env, logger: Logger) {
   await env.DB.prepare(
     `UPDATE publish_snapshots
      SET deploy_status = 'failed', deploy_error = ?
-     WHERE id = 'current'`
+     WHERE id = 'current'`,
   )
     .bind(hookResult.error)
     .run();

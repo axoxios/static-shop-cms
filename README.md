@@ -87,15 +87,15 @@ Truy cập Admin tại `http://127.0.0.1:8787/admin/` (truy cập `/` tự redir
 
 ## Cấu hình (biến môi trường & secret)
 
-| Tên biến | Nơi đặt | Bắt buộc | Mô tả |
-| --- | --- | --- | --- |
-| `TOTP_SECRETS` | Worker (Secret) | Có | Chuỗi secret Base32 phân tách dấu phẩy. Thiếu → mọi route admin trả `503` (fail-closed). |
-| `JWT_SECRET` | Worker (Secret) | Có | Khóa bí mật ký cookie phiên `HS256` (nên ≥ 32 ký tự ngẫu nhiên). |
-| `BUILD_API_KEY` | Worker (Secret) | Có | Khóa xác thực header `x-api-key` cho endpoint `GET /api/build/catalog`. |
-| `PAGES_DEPLOY_HOOK_URL` | Worker (Secret) | Có (khi publish) | URL Deploy Hook của Cloudflare Pages để trigger build mới. |
-| `R2_PUBLIC_URL` | Worker (Var) | Có | Custom Domain trỏ tới R2 bucket (không có dấu `/` ở cuối). |
-| `ADMIN_ORIGIN` | Worker (Var) | Có | Origin chính thức của Admin dùng kiểm tra CSRF (VD: `https://admin.example.com`). |
-| `LOG_LEVEL` | Worker (Var) | Không | Mức log JSON: `debug`, `info` (mặc định), `warn`, `error`. |
-| `WORKER_API_URL` | Pages (Var) | Có | URL gốc của Worker để Astro lấy catalog lúc build. |
-| `BUILD_API_KEY` | Pages (Secret) | Có | Trùng với Worker. **Không** thêm tiền tố `PUBLIC_`. |
-| `SITE_URL` | Pages (Var) | Có | Domain public của storefront để tạo `og:url` và `og:image` tuyệt đối. |
+| Tên biến                | Nơi đặt         | Bắt buộc         | Mô tả                                                                                    |
+| ----------------------- | --------------- | ---------------- | ---------------------------------------------------------------------------------------- |
+| `TOTP_SECRETS`          | Worker (Secret) | Có               | Chuỗi secret Base32 phân tách dấu phẩy. Thiếu → mọi route admin trả `503` (fail-closed). |
+| `JWT_SECRET`            | Worker (Secret) | Có               | Khóa bí mật ký cookie phiên `HS256` (nên ≥ 32 ký tự ngẫu nhiên).                         |
+| `BUILD_API_KEY`         | Worker (Secret) | Có               | Khóa xác thực header `x-api-key` cho endpoint `GET /api/build/catalog`.                  |
+| `PAGES_DEPLOY_HOOK_URL` | Worker (Secret) | Có (khi publish) | URL Deploy Hook của Cloudflare Pages để trigger build mới.                               |
+| `R2_PUBLIC_URL`         | Worker (Var)    | Có               | Custom Domain trỏ tới R2 bucket (không có dấu `/` ở cuối).                               |
+| `ADMIN_ORIGIN`          | Worker (Var)    | Có               | Origin chính thức của Admin dùng kiểm tra CSRF (VD: `https://admin.example.com`).        |
+| `LOG_LEVEL`             | Worker (Var)    | Không            | Mức log JSON: `debug`, `info` (mặc định), `warn`, `error`.                               |
+| `WORKER_API_URL`        | Pages (Var)     | Có               | URL gốc của Worker để Astro lấy catalog lúc build.                                       |
+| `BUILD_API_KEY`         | Pages (Secret)  | Có               | Trùng với Worker. **Không** thêm tiền tố `PUBLIC_`.                                      |
+| `SITE_URL`              | Pages (Var)     | Có               | Domain public của storefront để tạo `og:url` và `og:image` tuyệt đối.                    |

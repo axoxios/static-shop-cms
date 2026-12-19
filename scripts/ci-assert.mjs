@@ -29,7 +29,7 @@ assert(exists('robots.txt'), 'robots.txt không tồn tại.');
 if (exists('robots.txt')) {
   assert(
     /^Sitemap: https?:\/\/\S+\/sitemap-index\.xml$/m.test(read('robots.txt')),
-    'robots.txt thiếu dòng "Sitemap: https://<host>/sitemap-index.xml".'
+    'robots.txt thiếu dòng "Sitemap: https://<host>/sitemap-index.xml".',
   );
 }
 assert(exists('sitemap-index.xml'), 'sitemap-index.xml không tồn tại.');
@@ -43,12 +43,15 @@ if (mode === 'empty') {
   assert(exists('catalog.json'), 'catalog.json không tồn tại.');
   if (catalog) {
     assert(Array.isArray(catalog.products) && catalog.products.length === 0, 'catalog.products phải là [] khi rỗng.');
-    assert(Array.isArray(catalog.categories) && catalog.categories.length === 0, 'catalog.categories phải là [] khi rỗng.');
+    assert(
+      Array.isArray(catalog.categories) && catalog.categories.length === 0,
+      'catalog.categories phải là [] khi rỗng.',
+    );
   }
   const sanPhamDir = path.join(root, 'san-pham');
   assert(
     !fs.existsSync(sanPhamDir) || fs.readdirSync(sanPhamDir).length === 0,
-    'san-pham/ phải không tồn tại hoặc rỗng khi catalog rỗng.'
+    'san-pham/ phải không tồn tại hoặc rỗng khi catalog rỗng.',
   );
   assert(sitemap0.includes('https://shop.example.test/'), 'sitemap-0.xml thiếu URL gốc https://shop.example.test/.');
 } else {
@@ -83,17 +86,14 @@ if (mode === 'empty') {
     const mu = catalog.products.find((p) => p.slug === 'mu-luoi-trai');
     assert(ao !== undefined, 'catalog.json thiếu ao-thun.');
     assert(mu !== undefined, 'catalog.json thiếu mu-luoi-trai.');
-    assert(
-      !catalog.products.some((p) => p.slug === 'san-pham-an'),
-      'catalog.json chứa sản phẩm hidden san-pham-an.'
-    );
+    assert(!catalog.products.some((p) => p.slug === 'san-pham-an'), 'catalog.json chứa sản phẩm hidden san-pham-an.');
     if (ao) {
       assert(ao.displayMinPrice === 140000, `ao-thun displayMinPrice = ${ao.displayMinPrice}, mong đợi 140000.`);
       assert(ao.maxDiscountPct === 30, `ao-thun maxDiscountPct = ${ao.maxDiscountPct}, mong đợi 30.`);
       assert(ao.effectiveOutOfStock === false, 'ao-thun effectiveOutOfStock phải là false.');
       assert(
         ao.coverUrl === 'https://media.example.test/products/seed-ao-1.jpg',
-        `ao-thun coverUrl = ${ao.coverUrl}, sai.`
+        `ao-thun coverUrl = ${ao.coverUrl}, sai.`,
       );
     }
     if (mu) {
@@ -105,7 +105,7 @@ if (mode === 'empty') {
 
   assert(
     sitemap0.includes('https://shop.example.test/san-pham/ao-thun/'),
-    'sitemap-0.xml thiếu https://shop.example.test/san-pham/ao-thun/.'
+    'sitemap-0.xml thiếu https://shop.example.test/san-pham/ao-thun/.',
   );
 }
 

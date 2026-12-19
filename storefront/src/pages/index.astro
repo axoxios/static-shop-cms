@@ -9,14 +9,14 @@ const catalog = await getCatalog();
 <BaseLayout showSearch={true} canonicalPath="/">
   <div class="filter-bar">
     <div class="chips" id="category-chips">
-      <button type="button" class="chip active" data-category="">Tất cả</button>
-      {
-        catalog.categories.map((cat) => (
-          <button type="button" class="chip" data-category={cat.id}>
-            {cat.name}
-          </button>
-        ))
-      }
+      <button type="button" class="chip active" data-category="">
+        Tất cả
+      </button>
+      {catalog.categories.map((cat) => (
+        <button type="button" class="chip" data-category={cat.id}>
+          {cat.name}
+        </button>
+      ))}
     </div>
 
     <select id="sort-select" class="sort-select" aria-label="Sắp xếp sản phẩm">
@@ -27,7 +27,9 @@ const catalog = await getCatalog();
   </div>
 
   <div class="product-grid" id="product-grid">
-    {catalog.products.map((product) => <ProductCard product={product} />)}
+    {catalog.products.map((product) => (
+      <ProductCard product={product} />
+    ))}
   </div>
 
   <div class="empty-state" id="empty-state" hidden={catalog.products.length > 0}>

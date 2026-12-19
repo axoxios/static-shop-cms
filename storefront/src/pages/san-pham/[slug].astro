@@ -19,14 +19,12 @@ const { product } = Astro.props;
 const gallery = product.images.length > 0 ? product.images.map((i) => i.url) : [PLACEHOLDER_IMAGE];
 
 // Auto-select first active variant; fallback to first variant if all out of stock
-const initialVariant =
-  product.variants.find((v) => v.status === 'active') ?? product.variants[0] ?? null;
+const initialVariant = product.variants.find((v) => v.status === 'active') ?? product.variants[0] ?? null;
 
 const initialPrice = initialVariant ? initialVariant.price : product.base_price;
 const initialOriginalPrice = initialVariant ? initialVariant.original_price : product.original_price;
 const initialOutOfStock =
-  product.status === 'out_of_stock' ||
-  (initialVariant ? initialVariant.status === 'out_of_stock' : false);
+  product.status === 'out_of_stock' || (initialVariant ? initialVariant.status === 'out_of_stock' : false);
 const initialDiscount =
   !initialOutOfStock && initialOriginalPrice && initialOriginalPrice > initialPrice
     ? Math.round(((initialOriginalPrice - initialPrice) / initialOriginalPrice) * 100)
@@ -58,7 +56,16 @@ const metaDescription = product.description
 
   <article class="detail-card" data-default-image={gallery[0]} data-product-status={product.status}>
     <div>
-      <img id="main-image" src={initialImage} alt={product.name} class="main-image" width="840" height="840" fetchpriority="high" decoding="async" />
+      <img
+        id="main-image"
+        src={initialImage}
+        alt={product.name}
+        class="main-image"
+        width="840"
+        height="840"
+        fetchpriority="high"
+        decoding="async"
+      />
       {gallery.length > 1 && (
         <div class="thumb-strip" id="thumb-strip">
           {gallery.map((url, idx) => (
@@ -68,7 +75,14 @@ const metaDescription = product.description
               data-thumb-url={url}
               aria-label={`Ảnh ${idx + 1}`}
             >
-              <img src={url} alt={`${product.name} - ảnh ${idx + 1}`} width="64" height="64" loading="lazy" decoding="async" />
+              <img
+                src={url}
+                alt={`${product.name} - ảnh ${idx + 1}`}
+                width="64"
+                height="64"
+                loading="lazy"
+                decoding="async"
+              />
             </button>
           ))}
         </div>
@@ -79,7 +93,9 @@ const metaDescription = product.description
       <h1 class="detail-title">{product.name}</h1>
 
       <div class="price-box">
-        <span class="price-current" id="price-current">{formatVnd(initialPrice)}</span>
+        <span class="price-current" id="price-current">
+          {formatVnd(initialPrice)}
+        </span>
         <span
           class="price-original"
           id="price-original"

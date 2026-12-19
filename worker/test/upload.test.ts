@@ -85,9 +85,7 @@ describe('uploadImageToR2', () => {
 
   it('rejects a file shorter than 12 bytes', async () => {
     const env = makeEnv();
-    const error = await uploadImageToR2(env, new File([bytesWithMagic(JPEG_MAGIC, 11)], 'tiny.jpg')).catch(
-      (e) => e,
-    );
+    const error = await uploadImageToR2(env, new File([bytesWithMagic(JPEG_MAGIC, 11)], 'tiny.jpg')).catch((e) => e);
     expect(error).toBeInstanceOf(UploadError);
     expect(error.status).toBe(400);
     expect(error.message).toContain('Định dạng ảnh không hợp lệ');
@@ -102,10 +100,9 @@ describe('uploadImageToR2', () => {
     expect(svg).toBeInstanceOf(UploadError);
     expect(svg.status).toBe(400);
 
-    const html = await uploadImageToR2(
-      env,
-      textFile('<html><body>x</body></html>', 'x.png', 'image/png'),
-    ).catch((e) => e);
+    const html = await uploadImageToR2(env, textFile('<html><body>x</body></html>', 'x.png', 'image/png')).catch(
+      (e) => e,
+    );
     expect(html).toBeInstanceOf(UploadError);
     expect(html.status).toBe(400);
   });

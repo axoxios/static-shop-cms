@@ -52,7 +52,7 @@ export function detectImageType(bytes: Uint8Array): DetectedImageType | null {
 
 export async function uploadImageToR2(
   env: Env,
-  file: File
+  file: File,
 ): Promise<{ r2Key: string; url: string; contentType: string; size: number }> {
   // Validate R2_PUBLIC_URL BEFORE uploading so we never leave an orphaned object in R2
   const baseUrl = (env.R2_PUBLIC_URL ?? '').trim().replace(/\/+$/g, '');

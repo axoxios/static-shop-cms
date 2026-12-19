@@ -32,4 +32,4 @@
 1. Chạy `node scripts/gen-totp.mjs --count 1` trên máy cá nhân.
 2. Quét mã QR vào thiết bị mới.
 3. Chạy `npx wrangler secret put TOTP_SECRETS` với chuỗi secret mới (nếu muốn vô hiệu hóa thiết bị cũ thì bỏ secret cũ khỏi chuỗi CSV).
-4. Đăng nhập lại tại `/admin/`. *(Nếu đồng thời muốn đăng xuất mọi phiên đang mở, đổi luôn `JWT_SECRET`.)*
+4. Đăng nhập lại tại `/admin/`. _(Nếu đồng thời muốn đăng xuất mọi phiên đang mở, đổi luôn `JWT_SECRET`.)_

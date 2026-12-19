@@ -41,9 +41,7 @@ function variant(overrides: Partial<RawProductVariant> = {}): RawProductVariant 
   };
 }
 
-const categoryMap = new Map<string, RawCategory>([
-  ['c1', { id: 'c1', name: 'Áo', slug: 'ao', sort_order: 0 }],
-]);
+const categoryMap = new Map<string, RawCategory>([['c1', { id: 'c1', name: 'Áo', slug: 'ao', sort_order: 0 }]]);
 
 describe('computeProduct', () => {
   it('uses base_price and discount when there are no variants', () => {

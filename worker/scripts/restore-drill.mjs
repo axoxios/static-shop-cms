@@ -15,7 +15,16 @@ const DB_NAME = 'shop-cms-db';
 const KEEP = process.argv.includes('--keep');
 
 // One COUNT per table: D1 (SQLite) rejects compound SELECTs with more than 8 UNION terms.
-const TABLES = ['categories', 'products', 'product_images', 'product_specs', 'product_variants', 'publish_snapshots', 'meta', 'd1_migrations'];
+const TABLES = [
+  'categories',
+  'products',
+  'product_images',
+  'product_specs',
+  'product_variants',
+  'publish_snapshots',
+  'meta',
+  'd1_migrations',
+];
 const META_SQL = 'SELECT key, value FROM meta ORDER BY key';
 
 function runWrangler(dir, args) {
@@ -55,7 +64,7 @@ function writeSandbox(dir) {
       'database_name = "shop-cms-db"',
       'database_id = "00000000-0000-0000-0000-000000000000"',
       '',
-    ].join('\n')
+    ].join('\n'),
   );
   fs.writeFileSync(path.join(dir, 'index.js'), "export default { fetch() { return new Response('ok'); } };\n");
   fs.cpSync(path.join(workerDir, 'migrations'), path.join(dir, 'migrations'), { recursive: true });
@@ -95,7 +104,9 @@ try {
     query(dirB, META_SQL),
   ];
   if (JSON.stringify(countsA) !== JSON.stringify(countsB) || JSON.stringify(metaA) !== JSON.stringify(metaB)) {
-    process.stderr.write(`Khôi phục KHÔNG khớp.\nA counts: ${JSON.stringify(countsA)}\nB counts: ${JSON.stringify(countsB)}\nA meta: ${JSON.stringify(metaA)}\nB meta: ${JSON.stringify(metaB)}\n`);
+    process.stderr.write(
+      `Khôi phục KHÔNG khớp.\nA counts: ${JSON.stringify(countsA)}\nB counts: ${JSON.stringify(countsB)}\nA meta: ${JSON.stringify(metaA)}\nB meta: ${JSON.stringify(metaB)}\n`,
+    );
     process.exit(1);
   }
 

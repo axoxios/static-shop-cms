@@ -86,13 +86,7 @@ export async function generateTotpAtStep(secretBase32: string, step: number): Pr
   view.setUint32(0, high, false);
   view.setUint32(4, low, false);
 
-  const key = await crypto.subtle.importKey(
-    'raw',
-    keyBytes,
-    { name: 'HMAC', hash: 'SHA-1' },
-    false,
-    ['sign']
-  );
+  const key = await crypto.subtle.importKey('raw', keyBytes, { name: 'HMAC', hash: 'SHA-1' }, false, ['sign']);
   const hmac = new Uint8Array(await crypto.subtle.sign('HMAC', key, counter));
   const offset = hmac[hmac.length - 1] & 0x0f;
   const binary =
@@ -108,7 +102,7 @@ async function recordFailedLoginAtomic(env: Env, now: number): Promise<{ lockedU
   const incRes = await env.DB.prepare(
     `INSERT INTO meta (key, value) VALUES ('login_fail_count', '1')
      ON CONFLICT(key) DO UPDATE SET value = CAST(CAST(value AS INTEGER) + 1 AS TEXT)
-     RETURNING value`
+     RETURNING value`,
   ).first<{ value: string }>();
 
   const nextFailCount = Number(incRes?.value ?? '1');
@@ -117,7 +111,7 @@ async function recordFailedLoginAtomic(env: Env, now: number): Promise<{ lockedU
     await env.DB.batch([
       env.DB.prepare(`INSERT OR REPLACE INTO meta (key, value) VALUES ('login_fail_count', '0')`),
       env.DB.prepare(`INSERT OR REPLACE INTO meta (key, value) VALUES ('login_locked_until', ?)`).bind(
-        String(lockedUntil)
+        String(lockedUntil),
       ),
     ]);
     return { lockedUntil };
@@ -132,7 +126,7 @@ async function recordFailedLoginAtomic(env: Env, now: number): Promise<{ lockedU
  */
 export async function verifyTotpCode(
   env: Env,
-  rawCode: string
+  rawCode: string,
 ): Promise<
   | { ok: true; matchedStep: number; secretIndex: number }
   | { ok: false; status: 400 | 401 | 429 | 503; error: string; lockedUntil?: number }
@@ -198,9 +192,7 @@ export async function verifyTotpCode(
   // Atomic per-secret replay guard: ensure row exists, then conditionally advance it.
   const replayKey = `last_used_totp_step:${matchedSecretIdx}`;
   await env.DB.prepare(`INSERT OR IGNORE INTO meta (key, value) VALUES (?, '0')`).bind(replayKey).run();
-  const advanceRes = await env.DB.prepare(
-    `UPDATE meta SET value = ? WHERE key = ? AND CAST(value AS INTEGER) < ?`
-  )
+  const advanceRes = await env.DB.prepare(`UPDATE meta SET value = ? WHERE key = ? AND CAST(value AS INTEGER) < ?`)
     .bind(String(matchedStep), replayKey, matchedStep)
     .run();
 
@@ -231,20 +223,17 @@ function base64UrlDecode(str: string): Uint8Array<ArrayBuffer> {
 }
 
 async function importJwtKey(secret: string): Promise<CryptoKey> {
-  return crypto.subtle.importKey(
-    'raw',
-    new TextEncoder().encode(secret),
-    { name: 'HMAC', hash: 'SHA-256' },
-    false,
-    ['sign', 'verify']
-  );
+  return crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, [
+    'sign',
+    'verify',
+  ]);
 }
 
 export async function signSessionJwt(secret: string): Promise<string> {
   const nowSec = Math.floor(Date.now() / 1000);
   const header = base64UrlEncode(new TextEncoder().encode(JSON.stringify({ alg: 'HS256', typ: 'JWT' })));
   const payload = base64UrlEncode(
-    new TextEncoder().encode(JSON.stringify({ sub: 'admin', iat: nowSec, exp: nowSec + JWT_TTL_SECONDS }))
+    new TextEncoder().encode(JSON.stringify({ sub: 'admin', iat: nowSec, exp: nowSec + JWT_TTL_SECONDS })),
   );
   const signingInput = `${header}.${payload}`;
   const key = await importJwtKey(secret);
@@ -266,7 +255,7 @@ export async function verifySessionJwt(secret: string, token: string): Promise<b
       'HMAC',
       key,
       base64UrlDecode(sigB64),
-      new TextEncoder().encode(`${headerB64}.${payloadB64}`)
+      new TextEncoder().encode(`${headerB64}.${payloadB64}`),
     );
     if (!valid) return false;
 

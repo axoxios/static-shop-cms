@@ -28,6 +28,7 @@ File backup `.sql` là **export đầy đủ**: chứa cả schema (`CREATE TABL
 5. Vào Admin → bấm **Xuất bản** (hoặc **Thử lại build**) để storefront Astro rebuild theo dữ liệu đã khôi phục.
 
 > ⚠️ **Cảnh báo (đã kiểm chứng trên wrangler 4.176.0):** không thể import export đầy đủ vào database đã migrate. Mỗi lựa chọn đều fail:
+>
 > - Import trực tiếp → `UNIQUE constraint failed: d1_migrations.id`;
 > - Export `--table` (chỉ schema của bảng chỉ định) vẫn bao gồm `CREATE TABLE` không có `IF NOT EXISTS` → `table ... already exists`;
 > - Export `--no-schema` vẫn INSERT vào `d1_migrations` → `UNIQUE constraint failed`.

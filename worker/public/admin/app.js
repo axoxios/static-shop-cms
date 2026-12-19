@@ -1,7 +1,7 @@
 const PLACEHOLDER_SVG =
   'data:image/svg+xml;utf8,' +
   encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240"><rect width="240" height="240" fill="#f1f5f9"/><text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="#64748b" font-family="sans-serif" font-size="16">Chưa có ảnh</text></svg>'
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240"><rect width="240" height="240" fill="#f1f5f9"/><text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="#64748b" font-family="sans-serif" font-size="16">Chưa có ảnh</text></svg>',
   );
 
 function normalizeText(value) {
@@ -69,9 +69,7 @@ function adminApp() {
     get filteredProducts() {
       const q = normalizeText(this.productSearch.trim());
       if (!q) return this.products;
-      return this.products.filter(
-        (p) => normalizeText(p.name).includes(q) || normalizeText(p.slug).includes(q)
-      );
+      return this.products.filter((p) => normalizeText(p.name).includes(q) || normalizeText(p.slug).includes(q));
     },
 
     async init() {
@@ -337,11 +335,7 @@ function adminApp() {
         if (failed.length === 0) {
           this.showToast(`Đã tải lên ${succeeded}/${files.length} ảnh.`, 'ok');
         } else {
-          this.showToast(
-            `Tải xong ${succeeded}/${files.length} ảnh. Lỗi: ${failed.join('; ')}`,
-            'error',
-            8000
-          );
+          this.showToast(`Tải xong ${succeeded}/${files.length} ảnh. Lỗi: ${failed.join('; ')}`, 'error', 8000);
         }
       } finally {
         this.uploading = false;
@@ -454,9 +448,7 @@ function adminApp() {
     async publish() {
       const missing = this.publishStatus.productsWithoutImages || [];
       if (missing.length > 0) {
-        const proceed = confirm(
-          `Có ${missing.length} sản phẩm chưa có ảnh (sẽ hiện ảnh mặc định). Vẫn xuất bản?`
-        );
+        const proceed = confirm(`Có ${missing.length} sản phẩm chưa có ảnh (sẽ hiện ảnh mặc định). Vẫn xuất bản?`);
         if (!proceed) return;
       }
 
@@ -470,7 +462,7 @@ function adminApp() {
           this.showToast(
             'Đã lưu dữ liệu nhưng gửi lệnh cập nhật thất bại. Hãy chờ hết đếm ngược rồi bấm "Thử lại cập nhật".',
             'error',
-            8000
+            8000,
           );
         }
         await this.loadAll();
@@ -525,12 +517,7 @@ function adminApp() {
             : 0;
       }
 
-      const badgeText =
-        item.status === 'hidden'
-          ? 'Đang ẩn'
-          : effectiveOutOfStock
-            ? 'Hết hàng'
-            : 'Đang hiển thị';
+      const badgeText = item.status === 'hidden' ? 'Đang ẩn' : effectiveOutOfStock ? 'Hết hàng' : 'Đang hiển thị';
 
       return { minPrice, maxDiscountPct, effectiveOutOfStock, badgeText };
     },

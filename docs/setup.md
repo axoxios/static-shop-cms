@@ -48,7 +48,7 @@ npx wrangler r2 bucket create shop-cms-images
    npx wrangler secret put BUILD_API_KEY
    npx wrangler secret put PAGES_DEPLOY_HOOK_URL
    ```
-   *(Có thể tạo tạm `PAGES_DEPLOY_HOOK_URL` sau Bước 4 rồi cập nhật lại.)*
+   _(Có thể tạo tạm `PAGES_DEPLOY_HOOK_URL` sau Bước 4 rồi cập nhật lại.)_
 6. Kiểm tra TypeScript, test và deploy:
    ```bash
    npm run typecheck
@@ -65,7 +65,7 @@ npx wrangler r2 bucket create shop-cms-images
    - **Output directory:** `dist`
 3. Thêm biến môi trường trên Pages:
    - `WORKER_API_URL`: `https://admin.example.com`
-   - `BUILD_API_KEY` *(Secret — **không** thêm tiền tố `PUBLIC_`)*: trùng khớp với Worker
+   - `BUILD_API_KEY` _(Secret — **không** thêm tiền tố `PUBLIC_`)_: trùng khớp với Worker
    - `SITE_URL`: `https://shop.example.com`
    - `NODE_VERSION`: `22`
 4. Vào mục **Settings → Builds & deployments → Deploy hooks**, tạo 1 hook cho nhánh `main`, copy URL và chạy:

@@ -5,6 +5,7 @@ Tất cả thay đổi đáng chú ý của dự án được ghi tại đây th
 ## [0.2.0] - 2026-12-19
 
 ### Added
+
 - **Tooling gốc:** ESLint 10 (flat config) + Prettier (kèm `lint`/`format` scripts), `.gitattributes`, `.nvmrc` (Node ≥ 22), `LICENSE` (MIT), `SECURITY.md`, `.editorconfig` được thay bằng quy ước thống nhất qua `.gitattributes`, Dependabot (npm hằng tuần × 4 thư mục + github-actions), lockfile cho cả 4 thư mục (cài bằng `npm ci`).
 - **Schema:** quản lý schema bằng D1 migrations (`worker/migrations/0001_initial.sql`, thay `schema.sql`); scripts `npm run db:migrate:local|remote`.
 - **Kiểm thử Worker:** Vitest + `@cloudflare/vitest-plugin` chạy trong workerd với D1/R2 local — 71 test phủ TOTP/JWT (kể cả RFC 6238 vectors), chống replay/lockout, upload magic-bytes + giới hạn 5 MB, fail-closed 503, CSRF, publish/cooldown/retry-deploy.
@@ -17,15 +18,18 @@ Tất cả thay đổi đáng chú ý của dự án được ghi tại đây th
 - **Tài liệu:** `docs/release.md` (release checklist, deploy, rollback, smoke test).
 
 ### Changed
+
 - **Nâng cấp major:** wrangler 4, `@cloudflare/workers-types` 5, Hono 5, Astro 7, vitest `^4.1.0`, `@astrojs/check`, TypeScript ghim `~5.9.3`; `compatibility_date = "2026-08-01"`.
 - `env` của storefront đọc qua helper `getWorkerApiUrl()/getBuildApiKey()/getSiteUrl()` (vẫn giữ nguyên thông điệp lỗi fail-closed).
 
 ### Fixed
+
 - (không có sửa lỗi hành vi người dùng cuối trong lần này)
 
 ## [0.1.1] - 2026-12-19
 
 ### Fixed
+
 - **Storefront build safety:** xóa dấu `---` thừa gây lỗi cú pháp trong `storefront/src/pages/catalog.json.ts`; `catalog.ts` và `BaseLayout.astro` giờ báo lỗi build rõ ràng (fail-closed) khi thiếu `WORKER_API_URL`, `BUILD_API_KEY` hoặc `SITE_URL`; thêm timeout `15s` cho fetch catalog.
 - **Auth & CSRF:** kiểm tra Base32 hợp lệ cho `TOTP_SECRETS` và độ dài tối thiểu 32 ký tự cho `JWT_SECRET` (trả `503` thay vì `500`); thêm kiểm tra CSRF `Origin` cho `/api/auth/login` và `/api/auth/logout`; chuyển `last_used_totp_step` sang theo từng secret (`last_used_totp_step:<index>`) với SQL atomic guard và atomic `login_fail_count`; bỏ early return trong `constantTimeEqual`; thêm `worker/public/_headers` cho `/admin/*`.
 - **Worker reliability & validation:** thêm `app.onError` log JSON; kiểm tra `R2_PUBLIC_URL` trước khi put lên R2; trả `400` cho giá âm/không hợp lệ thay vì ép về `0₫`; validate URL ảnh/key khớp `R2_PUBLIC_URL` & `products/`; bắt lỗi `FOREIGN KEY` khi xóa danh mục (`409`); xóa endpoint chết `DELETE /api/admin/products/:id/images/:imageId`; thêm header `Retry-After` cho `429`.
@@ -36,6 +40,7 @@ Tất cả thay đổi đáng chú ý của dự án được ghi tại đây th
 ## [0.1.0] - 2026-12-19
 
 ### Added
+
 - `DECISIONS.md` khóa toàn bộ nguyên tắc kiến trúc, nghiệp vụ và bảo mật.
 - `worker/schema.sql`: D1 schema idempotent (`categories`, `products` với `ON DELETE RESTRICT`, `product_images`, `product_specs`, `product_variants`, `publish_snapshots`, `meta`).
 - `worker/`: Hono Worker gồm fail-closed TOTP CSV + JWT HS256 auth, kiểm tra magic bytes upload R2, luồng publish lưu snapshot trước rồi gọi Deploy Hook kèm `retry-deploy`, structured logger theo `LOG_LEVEL`.

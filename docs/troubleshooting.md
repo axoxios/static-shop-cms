@@ -42,3 +42,26 @@
 ## 8. Bật log chi tiết để debug Worker
 
 - Đặt `LOG_LEVEL = "debug"` trong `worker/.dev.vars` (hoặc `wrangler.toml`) và xem log JSON bằng `npx wrangler tail`. Nhớ đổi lại `LOG_LEVEL = "info"` trên production khi debug xong.
+
+## 9. Build storefront báo thiếu `WORKER_API_URL` / `BUILD_API_KEY` / `SITE_URL`
+
+- Thông báo: `[catalog] Missing required WORKER_API_URL or BUILD_API_KEY. Refusing to deploy an empty storefront.` / `[BaseLayout] Missing required SITE_URL environment variable for canonical/OG tags.` / `[robots.txt] Missing required SITE_URL environment variable.`
+- **Nguyên nhân:** thiếu biến môi trường khi build. Đây là **fail-closed có chủ đích** — không có fallback, build phải thất bại thay vì xuất bản site rỗng hoặc thiếu canonical.
+- **Khắc phục:** kiểm tra biến trên Cloudflare Pages (`WORKER_API_URL`, `BUILD_API_KEY` secret, `SITE_URL`, `NODE_VERSION=22`); local thì đặt trong `storefront/.env` (xem `.env.example`) hoặc shell env.
+
+## 10. Restore backup báo `UNIQUE constraint failed: d1_migrations.id` hoặc `table ... already exists`
+
+- **Nguyên nhân:** đang import **export đầy đủ** (chứa schema + `d1_migrations`) vào database **đã migrate**. Mọi biến thể cờ của `d1 export/execute` (`--table`, `--no-schema`) đều vẫn xung đột.
+- **Khắc phục:** khôi phục vào **D1 database trống** (mới tạo hoặc đã xóa sạch mọi bảng). Chi tiết trong [Sao lưu & Khôi phục](backup-restore.md). Diễn tập quy trình này: `cd worker && npm run restore:drill`.
+
+## 11. Sitemap không được tạo
+
+- Log: `[@astrojs/sitemap] The Sitemap integration requires the site astro.config option. Skipping.`
+- **Nguyên nhân:** thiếu `SITE_URL` khi build (astro.config không set được `site`).
+- **Khắc phục:** đặt `SITE_URL` trong shell env hoặc `storefront/.env` rồi build lại.
+
+## 12. `npm run restore:drill` fail
+
+- Đọc output: script in bảng số dòng/meta lệch giữa DB A (gốc) và DB B (khôi phục) khi so sánh fail (exit 1).
+- Chạy `npm run restore:drill -- --keep` để giữ thư mục tạm, tự kiểm tra `backup.sql` và 2 sandbox.
+- Kiểm tra wrangler ≥ 4 và `worker/migrations/` còn nguyên (drill apply migrations từ chính thư mục đó).

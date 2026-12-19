@@ -58,3 +58,18 @@
 - Cung cấp đầy đủ file cấu hình mẫu: `worker/wrangler.toml.example`, `worker/.dev.vars.example`, `storefront/.env.example`, `.gitignore`, `.editorconfig`.
 - Logging có cấu trúc (JSON) theo biến `LOG_LEVEL` (`debug` | `info` | `warn` | `error`, mặc định `info`), không bao giờ log secrets, cookies hay Deploy Hook URL.
 - Quản lý phiên bản mã nguồn bằng Git với các commit rõ ràng theo từng phần, đánh version theo SemVer (`0.1.0`) trong `package.json`.
+
+## 6. Gia cố kỹ nghệ (v0.2.0)
+
+| # | Chủ đề | Quyết định |
+| --- | --- | --- |
+| E1 | Dependency | Mỗi thư mục có lockfile, cài bằng `npm ci`; Dependabot cập nhật hằng tuần. Worker/storefront không thêm runtime dependency mới cho việc hardening. |
+| E2 | Test Worker | Vitest `^4.1.0` + `@cloudflare/vitest-plugin` chạy trong workerd với D1/R2 local (package `vitest-pool-workers` cũ đã deprecated). Plugin **không isolate** dữ liệu giữa test và `reset()` xóa luôn schema → mỗi test gọi `resetDb()` (reset + apply lại migrations) trong `beforeEach`. Vitest 5 khi nào stabilize thì nâng sau. |
+| E3 | Test Storefront | Vitest cho logic thuần trong `catalog.ts` (`computeProduct`/`computeCatalog` đã export để test) + `@astrojs/check`. Build fail-closed khi thiếu env được assert bằng test + integration. |
+| E4 | Tooling gốc | ESLint 10 (flat config) + Prettier + `.gitattributes` + `.nvmrc` (Node 22) + LICENSE MIT + SECURITY.md ở thư mục gốc. **Không** dùng `eslint-plugin-jsx-a11y` 6.x (peer chỉ ESLint ≤ 9); khi cần a11y cho JSX sẽ chọn plugin tương thích ESLint 10. Không dùng npm workspaces — giữ nguyên 4 thư mục độc lập. |
+| E5 | Schema | D1 migrations `worker/migrations/NNNN_mo_ta.sql` thay cho file schema cũ; **không sửa** migration đã phát hành; áp dụng bằng `npm run db:migrate:local|remote`. Migration chỉ additive khi có thể vì không rollback tự động. |
+| E6 | Backup/Restore | `d1 export` mặc định là **export đầy đủ** (schema + data + `d1_migrations`) → chỉ import được vào **DB trống**; không cờ nào tránh được xung đột vào DB đã migrate (`UNIQUE constraint failed: d1_migrations.id`). Diễn tập bằng `npm run restore:drill` (fixture `worker/test/fixtures/seed.sql`). |
+| E7 | Env storefront | Code trang đọc `import.meta.env` (Astro 7 thấy env truyền qua process env lúc build); `astro.config.mjs` dùng `loadEnv` của Vite để hỗ trợ `.env` local. `robots.txt` sinh từ `SITE_URL`, sitemap loại `/catalog.json`. |
+| E8 | Ảnh | Chỉ thêm thuộc tính hiển thị (`width`/`height`/`decoding`/`fetchpriority`/`loading`), không resize, không đổi schema/DB, không dùng Cloudflare Image Resizing (ngoài phạm vi). |
+| E9 | A11y Admin | Thêm ARIA (tabs/dialog/status/alert/aria-label), focus vào phần tử đầu modal khi mở, `Escape` đóng modal (qua `closeProductModal` giữ confirm khi form bẩn). **Không** focus trap (non-goal). |
+| E10 | Release | `npm run release -- X.Y.Z` (`scripts/release.mjs`): kiểm tra branch main/worktree sạch/CHANGELOG/tag → bump 3 package.json + lockfile → commit `chore(release): vX.Y.Z` → annotated tag; **không tự push**. CI `release-check.yml` xác minh lại tag. CI chính: `ci.yml` 4 job (lint/worker/storefront/integration). |

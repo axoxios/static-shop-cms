@@ -22,28 +22,54 @@ flowchart LR
 
 ```text
 static-shop-cms/
-├── storefront/            # Astro 5 static (deploy Cloudflare Pages)
-├── worker/                # Hono API, D1 schema, R2 upload, config Wrangler
+├── storefront/            # Astro 7 static (deploy Cloudflare Pages)
+├── worker/                # Hono API, D1 migrations, R2 upload, config Wrangler
+│   ├── migrations/        # D1 migrations (0001_initial.sql, thêm dần)
+│   ├── scripts/           # restore-drill.mjs (diễn tập khôi phục)
+│   ├── test/              # Vitest trên workerd + D1 local (npm test)
 │   └── public/admin/      # Giao diện quản trị (Alpine.js vendored, served qua Static Assets)
-├── scripts/               # Công cụ CLI local (gen-totp.mjs)
+├── scripts/               # Công cụ CLI local (gen-totp.mjs, ci-assert, release)
+├── .github/workflows/     # CI (lint/worker/storefront/integration) + release-check
 ├── docs/                  # Tài liệu kỹ thuật & vận hành chi tiết
 ├── DECISIONS.md           # Các quyết định kiến trúc & nghiệp vụ đã khóa
 ├── CHANGELOG.md           # Lịch sử phiên bản (SemVer)
 └── README.md
 ```
 
+Yêu cầu **Node ≥ 22** (xem `.nvmrc`).
+
 ## Chạy thử local
 
 ```bash
-cd scripts && npm install && node gen-totp.mjs --count 1 --issuer "MyShop" --label "admin"
-cd ../worker && npm install && cp wrangler.toml.example wrangler.toml && cp .dev.vars.example .dev.vars
+cd scripts && npm ci && node gen-totp.mjs --count 1 --issuer "MyShop" --label "admin"
+cd ../worker && npm ci && cp wrangler.toml.example wrangler.toml && cp .dev.vars.example .dev.vars
 npm run db:migrate:local
 # Mở .dev.vars, điền chuỗi TOTP_SECRETS vừa sinh + JWT_SECRET + BUILD_API_KEY
 npm run dev
 # Terminal mới:
-cd ../storefront && npm install && cp .env.example .env
+cd ../storefront && npm ci && cp .env.example .env
 # Mở .env, đặt WORKER_API_URL=http://127.0.0.1:8787 và BUILD_API_KEY trùng với worker/.dev.vars
 npm run dev
+```
+
+Diễn tập khôi phục D1 (export → import vào DB trống → so sánh):
+
+```bash
+cd worker && npm run restore:drill
+```
+
+## Kiểm thử
+
+```bash
+# Worker (workerd + D1 local qua @cloudflare/vitest-plugin)
+cd worker && npm run typecheck && npm test
+
+# Storefront (Vitest + astro check)
+cd ../storefront && npm run check && npm test
+
+# Root (yêu cầu Node ≥ 22)
+cd .. && npm run lint && npm run format:check
+npm run integration   # worker dev thật + build storefront + restore drill
 ```
 
 Truy cập Admin tại `http://127.0.0.1:8787/admin/` (truy cập `/` tự redirect `302` về `/admin/`).
@@ -56,6 +82,7 @@ Truy cập Admin tại `http://127.0.0.1:8787/admin/` (truy cập `/` tự redir
 - [Hướng dẫn Admin](docs/admin-guide.md): sản phẩm, danh mục, ảnh, publish
 - [Sao lưu & Khôi phục](docs/backup-restore.md): export/restore D1, ảnh R2
 - [Xử lý sự cố](docs/troubleshooting.md): lỗi 503/403/429, build fail, cache OG Zalo
+- [Quy trình phát hành](docs/release.md): release checklist, deploy, rollback
 - [Quyết định thiết kế](DECISIONS.md): các quyết định kiến trúc và lý do
 
 ## Cấu hình (biến môi trường & secret)

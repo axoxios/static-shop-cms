@@ -58,3 +58,10 @@ Snapshot trong D1 chỉ chứa dữ liệu thô (`status != 'hidden'`). Toàn b�
 
 - Object được lưu dưới key `products/<uuid>.<ext>` với `Cache-Control: public, max-age=31536000, immutable`.
 - Hệ thống **không bao giờ tự xóa** object trên R2 để tránh vỡ ảnh trên site live khi Pages đang rebuild.
+
+## Kiểm thử & CI
+
+- **Worker:** Vitest + `@cloudflare/vitest-plugin` chạy trong **workerd thật với D1/R2 local** (`worker/test/`, chạy bằng `npm test`). Plugin không isolate dữ liệu giữa các test — `reset()` xóa luôn schema, vì vậy mỗi test gọi `resetDb()` (reset + apply lại migrations) trong `beforeEach`. Test dùng chính thư mục `worker/migrations/` và fixture `worker/test/fixtures/seed.sql`.
+- **Storefront:** Vitest cho logic tính giá/trạng thái trong `src/lib/catalog.ts` (`npm test`) + `astro check` (`npm run check`) để kiểm tra type của `.astro`.
+- **Integration:** `scripts/integration.sh` (`npm run integration` ở root) mô phỏng lần chạy đầu trên máy local hoặc CI: cấu hình worker tạm → migrate → chạy `wrangler dev` → build storefront **fail-closed** (thiếu `BUILD_API_KEY` phải fail) → build với catalog rỗng → seed D1 → build seeded → `restore:drill`. Assertions nằm ở `scripts/ci-assert.mjs`.
+- **CI (GitHub Actions):** `ci.yml` gồm 4 job `lint` / `worker` / `storefront` / `integration`; `release-check.yml` chạy khi push tag `v*` xác nhận version 3 package.json + CHANGELOG khớp tag.

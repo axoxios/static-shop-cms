@@ -1,13 +1,17 @@
 # Cài đặt & Triển khai lần đầu
 
+> Yêu cầu **Node ≥ 22** (xem `.nvmrc`). Mọi thư mục đều có lockfile — dùng `npm ci` để cài đúng phiên bản đã khóa.
+> Sau khi deploy xong, làm theo [Quy trình phát hành](release.md) cho các lần sau, và đọc [Sao lưu & Khôi phục](backup-restore.md) (có `npm run restore:drill` diễn tập khôi phục).
+
 ## 1. Chuẩn bị Cloudflare
 
 1. Tạo tài khoản Cloudflare và xác nhận đã gắn phương thức thanh toán để kích hoạt **R2** (vẫn nằm trong gói Free 10 GB nếu dưới hạn mức).
 2. Cài dependency cho từng thư mục độc lập:
    ```bash
-   cd scripts && npm install
-   cd ../worker && npm install
-   cd ../storefront && npm install
+   cd scripts && npm ci
+   cd ../worker && npm ci
+   cd ../storefront && npm ci
+   cd ../ && npm ci
    ```
 
 ## 2. Sinh mã 2FA TOTP
@@ -45,9 +49,10 @@ npx wrangler r2 bucket create shop-cms-images
    npx wrangler secret put PAGES_DEPLOY_HOOK_URL
    ```
    *(Có thể tạo tạm `PAGES_DEPLOY_HOOK_URL` sau Bước 4 rồi cập nhật lại.)*
-6. Kiểm tra TypeScript và deploy:
+6. Kiểm tra TypeScript, test và deploy:
    ```bash
    npm run typecheck
+   npm test
    npm run deploy
    ```
 
@@ -62,13 +67,27 @@ npx wrangler r2 bucket create shop-cms-images
    - `WORKER_API_URL`: `https://admin.example.com`
    - `BUILD_API_KEY` *(Secret — **không** thêm tiền tố `PUBLIC_`)*: trùng khớp với Worker
    - `SITE_URL`: `https://shop.example.com`
+   - `NODE_VERSION`: `22`
 4. Vào mục **Settings → Builds & deployments → Deploy hooks**, tạo 1 hook cho nhánh `main`, copy URL và chạy:
    ```bash
    cd worker
    npx wrangler secret put PAGES_DEPLOY_HOOK_URL
    ```
 
-## 5. Kiểm tra sau khi deploy
+## 5. Kiểm tra local trước khi deploy
+
+```bash
+# Worker
+cd worker && npm run typecheck && npm test
+
+# Storefront
+cd ../storefront && npm run check && npm test
+
+# Toàn hệ thống (root): lint + worker dev thật + build storefront + restore drill
+cd .. && npm run lint && npm run integration
+```
+
+## 6. Kiểm tra sau khi deploy
 
 1. Mở `https://<ADMIN_DOMAIN>/` → xác nhận tự chuyển `302` về `/admin/`.
 2. Đăng nhập bằng mã 6 số từ app Authenticator.

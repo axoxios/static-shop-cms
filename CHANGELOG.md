@@ -2,6 +2,27 @@
 
 Tất cả thay đổi đáng chú ý của dự án được ghi tại đây theo chuẩn [Semantic Versioning](https://semver.org/).
 
+## [0.2.0] - 2026-12-19
+
+### Added
+- **Tooling gốc:** ESLint 10 (flat config) + Prettier (kèm `lint`/`format` scripts), `.gitattributes`, `.nvmrc` (Node ≥ 22), `LICENSE` (MIT), `SECURITY.md`, `.editorconfig` được thay bằng quy ước thống nhất qua `.gitattributes`, Dependabot (npm hằng tuần × 4 thư mục + github-actions), lockfile cho cả 4 thư mục (cài bằng `npm ci`).
+- **Schema:** quản lý schema bằng D1 migrations (`worker/migrations/0001_initial.sql`, thay `schema.sql`); scripts `npm run db:migrate:local|remote`.
+- **Kiểm thử Worker:** Vitest + `@cloudflare/vitest-plugin` chạy trong workerd với D1/R2 local — 71 test phủ TOTP/JWT (kể cả RFC 6238 vectors), chống replay/lockout, upload magic-bytes + giới hạn 5 MB, fail-closed 503, CSRF, publish/cooldown/retry-deploy.
+- **Kiểm thử Storefront:** Vitest cho logic tính giá/trạng thái (`computeProduct`/`computeCatalog`), env helpers, robots; script `npm run check` (`astro check`).
+- **SEO:** endpoint `robots.txt` (sitemap theo `SITE_URL`, fail-closed khi thiếu), sitemap `@astrojs/sitemap` loại `/catalog.json`, `SITE_URL` hỗ trợ qua `.env` trong `astro.config.mjs`.
+- **Ảnh:** thuộc tính `width`/`height`/`decoding`/`fetchpriority`/`loading` cho ảnh sản phẩm (card 400×400, ảnh chính 840×840, thumbnail 64×64).
+- **A11y Admin:** `role="tablist"/"tab"/"tabpanel"` cho tabs, `role="dialog"/"aria-modal"` + label cho 2 modal, `role="status"`/`aria-live` cho toast, `role="alert"` cho lỗi đăng nhập, `aria-label` cho các nút icon, focus vào ô tên khi mở modal sản phẩm, `Escape` đóng modal.
+- **Restore drill:** `npm run restore:drill` (export đầy đủ → import vào DB trống → so sánh từng bảng) + fixture `worker/test/fixtures/seed.sql`.
+- **CI:** `.github/workflows/ci.yml` (lint / worker / storefront / integration) + `release-check.yml` (tag `v*`); `scripts/integration.sh` chạy toàn bộ luồng local/CI (fail-closed build, catalog rỗng, seeded, restore drill).
+- **Tài liệu:** `docs/release.md` (release checklist, deploy, rollback, smoke test).
+
+### Changed
+- **Nâng cấp major:** wrangler 4, `@cloudflare/workers-types` 5, Hono 5, Astro 7, vitest `^4.1.0`, `@astrojs/check`, TypeScript ghim `~5.9.3`; `compatibility_date = "2026-08-01"`.
+- `env` của storefront đọc qua helper `getWorkerApiUrl()/getBuildApiKey()/getSiteUrl()` (vẫn giữ nguyên thông điệp lỗi fail-closed).
+
+### Fixed
+- (không có sửa lỗi hành vi người dùng cuối trong lần này)
+
 ## [0.1.1] - 2026-12-19
 
 ### Fixed

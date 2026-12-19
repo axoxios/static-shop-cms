@@ -71,10 +71,7 @@ function main() {
       const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
       pkg.version = version;
       fs.writeFileSync(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`);
-      runNpm(
-        ['install', '--package-lock-only', '--ignore-scripts', '--no-audit', '--no-fund'],
-        path.join(ROOT, dir),
-      );
+      runNpm(['install', '--package-lock-only', '--ignore-scripts', '--no-audit', '--no-fund'], path.join(ROOT, dir));
     }
   } catch (error) {
     const restoreTargets = PACKAGE_DIRS.flatMap((dir) => [

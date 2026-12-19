@@ -11,12 +11,14 @@
     "db:init:remote": "wrangler d1 execute shop-cms-db --remote --file=./schema.sql"
   },
   "dependencies": {
-    "hono": "^4.6.14"
+    "hono": "^5.0.3"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^4.20241218.0",
-    "typescript": "^5.7.2",
-    "wrangler": "^3.99.0"
+    "@cloudflare/vitest-plugin": "^1.13.0",
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "typescript": "~5.9.3",
+    "vitest": "^4.1.0",
+    "wrangler": "^4.176.0"
   },
   "license": "MIT"
 }

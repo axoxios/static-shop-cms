@@ -8,9 +8,17 @@
     <script defer src="./vendor/alpine.min.js"></script>
     <script src="./app.js"></script>
   </head>
-  <body x-data="adminApp()" x-init="init()">
+  <body x-data="adminApp()" x-init="init()" @keydown.escape.window="handleEscape()">
     <!-- Toast -->
-    <div class="toast" x-show="toast.show" x-transition :class="toast.type" x-text="toast.message"></div>
+    <div
+      class="toast"
+      x-show="toast.show"
+      x-transition
+      :class="toast.type"
+      x-text="toast.message"
+      role="status"
+      :aria-live="toast.type === 'error' ? 'assertive' : 'polite'"
+    ></div>
 
     <!-- Fail-closed 503 screen -->
     <div class="center-screen" x-show="!loading && !authConfigured" x-cloak>
@@ -42,7 +50,7 @@
               required
             />
           </label>
-          <p class="alert alert-error" x-show="loginError" x-text="loginError"></p>
+          <p class="alert alert-error" x-show="loginError" x-text="loginError" role="alert"></p>
           <button type="submit" class="btn btn-primary btn-block" :disabled="loggingIn">
             <span x-text="loggingIn ? 'Đang kiểm tra...' : 'Đăng nhập'"></span>
           </button>
@@ -100,17 +108,31 @@
       </div>
 
       <!-- Tabs -->
-      <nav class="tabs">
-        <button :class="{ active: tab === 'products' }" @click="tab = 'products'">
+      <nav class="tabs" role="tablist" aria-label="Khu vực quản trị">
+        <button
+          :class="{ active: tab === 'products' }"
+          @click="tab = 'products'"
+          id="tab-products"
+          role="tab"
+          aria-controls="panel-products"
+          :aria-selected="(tab === 'products').toString()"
+        >
           Sản phẩm (<span x-text="products.length"></span>)
         </button>
-        <button :class="{ active: tab === 'categories' }" @click="tab = 'categories'">
+        <button
+          :class="{ active: tab === 'categories' }"
+          @click="tab = 'categories'"
+          id="tab-categories"
+          role="tab"
+          aria-controls="panel-categories"
+          :aria-selected="(tab === 'categories').toString()"
+        >
           Danh mục (<span x-text="categories.length"></span>)
         </button>
       </nav>
 
       <!-- Products Tab -->
-      <main class="container" x-show="tab === 'products'">
+      <main class="container" x-show="tab === 'products'" id="panel-products" role="tabpanel" aria-labelledby="tab-products">
         <div class="toolbar">
           <input class="search-input" type="search" placeholder="Tìm tên hoặc slug sản phẩm..." x-model="productSearch" />
           <button class="btn btn-primary" @click="openNewProduct()">+ Thêm sản phẩm</button>
@@ -168,7 +190,7 @@
       </main>
 
       <!-- Categories Tab -->
-      <main class="container" x-show="tab === 'categories'">
+      <main class="container" x-show="tab === 'categories'" id="panel-categories" role="tabpanel" aria-labelledby="tab-categories">
         <div class="card cat-form-card">
           <h2 x-text="editingCategoryId ? 'Sửa danh mục' : 'Thêm danh mục'"></h2>
           <form class="inline-form" @submit.prevent="saveCategory()">
@@ -217,16 +239,16 @@
 
     <!-- Product Editor Modal (only visible when authenticated) -->
     <div class="modal-backdrop" x-show="authenticated && productModalOpen" x-cloak>
-      <div class="modal modal-lg">
+      <div class="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="product-modal-title">
         <div class="modal-header">
-          <h2 x-text="form.id ? 'Sửa sản phẩm' : 'Thêm sản phẩm'"></h2>
-          <button class="btn btn-ghost" @click="closeProductModal()">✕</button>
+          <h2 id="product-modal-title" x-text="form.id ? 'Sửa sản phẩm' : 'Thêm sản phẩm'"></h2>
+          <button class="btn btn-ghost" @click="closeProductModal()" aria-label="Đóng">✕</button>
         </div>
         <div class="modal-body">
           <div class="grid-2">
             <label class="field">
               <span>Tên sản phẩm *</span>
-              <input type="text" x-model="form.name" placeholder="VD: Áo thun cotton unisex" />
+              <input type="text" x-model="form.name" placeholder="VD: Áo thun cotton unisex" x-ref="productNameInput" />
             </label>
             <label class="field">
               <span>Slug URL</span>
@@ -288,9 +310,9 @@
                   <div class="gallery-controls">
                     <span class="muted small" x-text="idx === 0 ? 'Ảnh bìa' : '#' + (idx + 1)"></span>
                     <div class="gallery-btns">
-                      <button type="button" class="btn btn-sm btn-ghost" @click="moveImage(idx, -1)" :disabled="idx === 0" title="Đưa lên">↑</button>
-                      <button type="button" class="btn btn-sm btn-ghost" @click="moveImage(idx, 1)" :disabled="idx === form.images.length - 1" title="Đưa xuống">↓</button>
-                      <button type="button" class="btn btn-sm btn-danger" @click="removeImage(idx)" title="Gỡ ảnh">✕</button>
+                      <button type="button" class="btn btn-sm btn-ghost" @click="moveImage(idx, -1)" :disabled="idx === 0" title="Đưa lên" aria-label="Đưa lên">↑</button>
+                      <button type="button" class="btn btn-sm btn-ghost" @click="moveImage(idx, 1)" :disabled="idx === form.images.length - 1" title="Đưa xuống" aria-label="Đưa xuống">↓</button>
+                      <button type="button" class="btn btn-sm btn-danger" @click="removeImage(idx)" title="Gỡ ảnh" aria-label="Gỡ ảnh">✕</button>
                     </div>
                   </div>
                 </div>
@@ -334,7 +356,7 @@
                     </template>
                   </select>
                 </label>
-                <button type="button" class="btn btn-sm btn-danger variant-del" @click="form.variants.splice(idx, 1)" title="Xóa biến thể">✕</button>
+                <button type="button" class="btn btn-sm btn-danger variant-del" @click="form.variants.splice(idx, 1)" title="Xóa biến thể" aria-label="Xóa biến thể">✕</button>
               </div>
             </template>
           </section>
@@ -349,7 +371,7 @@
               <div class="spec-row">
                 <input type="text" placeholder="Tên thông số (VD: Chất liệu)" x-model="s.label" />
                 <input type="text" placeholder="Giá trị (VD: Cotton 100%)" x-model="s.value" />
-                <button type="button" class="btn btn-sm btn-danger" @click="form.specs.splice(idx, 1)">✕</button>
+                <button type="button" class="btn btn-sm btn-danger" @click="form.specs.splice(idx, 1)" title="Xóa thông số" aria-label="Xóa thông số">✕</button>
               </div>
             </template>
           </section>
@@ -367,10 +389,10 @@
 
     <!-- Plain-text Safe Preview Modal -->
     <div class="modal-backdrop" x-show="authenticated && previewModalOpen" x-cloak>
-      <div class="modal">
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="preview-modal-title">
         <div class="modal-header">
-          <h2>Xem trước sản phẩm</h2>
-          <button class="btn btn-ghost" @click="previewModalOpen = false">✕</button>
+          <h2 id="preview-modal-title">Xem trước sản phẩm</h2>
+          <button class="btn btn-ghost" @click="previewModalOpen = false" aria-label="Đóng" x-ref="previewCloseBtn">✕</button>
         </div>
         <div class="modal-body" x-show="previewItem">
           <div class="preview-layout">

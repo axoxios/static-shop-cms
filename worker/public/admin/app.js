@@ -243,6 +243,7 @@ function adminApp() {
       this.form = emptyProductForm();
       this.formDirtySnapshot = JSON.stringify(this.form);
       this.productModalOpen = true;
+      this.$nextTick(() => this.$refs.productNameInput?.focus());
     },
 
     openEditProduct(p) {
@@ -266,6 +267,7 @@ function adminApp() {
       };
       this.formDirtySnapshot = JSON.stringify(this.form);
       this.productModalOpen = true;
+      this.$nextTick(() => this.$refs.productNameInput?.focus());
     },
 
     closeProductModal() {
@@ -274,6 +276,17 @@ function adminApp() {
         return;
       }
       this.productModalOpen = false;
+    },
+
+    handleEscape() {
+      if (!this.authenticated) return;
+      if (this.previewModalOpen) {
+        this.previewModalOpen = false;
+        return;
+      }
+      if (this.productModalOpen) {
+        this.closeProductModal();
+      }
     },
 
     addSpec() {
@@ -491,6 +504,7 @@ function adminApp() {
       this.previewItem = item;
       this.previewActiveImage = item?.images?.[0]?.url || PLACEHOLDER_SVG;
       this.previewModalOpen = true;
+      this.$nextTick(() => this.$refs.previewCloseBtn?.focus());
     },
 
     previewSummary(item) {

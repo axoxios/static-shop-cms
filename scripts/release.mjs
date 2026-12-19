@@ -7,12 +7,14 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { resolveNpmCli } from './lib/release-utils.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const PACKAGE_DIRS = ['worker', 'storefront', 'scripts'];
 // Invoke npm through node + npm-cli.js: on Windows npm is npm.cmd, which Node >= 20
 // refuses to spawn without a shell, and shell:true would mangle commit messages.
-const NPM_CLI = path.resolve(path.dirname(process.execPath), 'node_modules/npm/bin/npm-cli.js');
+// resolveNpmCli also handles Linux/macOS/nvm layouts (see scripts/tests/release-utils.test.mjs).
+const NPM_CLI = resolveNpmCli();
 
 function fail(message) {
   console.error(`Lỗi: ${message}`);
@@ -24,6 +26,9 @@ function run(cmd, args, cwd = ROOT) {
 }
 
 function runNpm(args, cwd) {
+  if (!NPM_CLI) {
+    fail('Không tìm thấy npm-cli.js của npm đang chạy (đặt npm_execpath hoặc dùng bản npm đóng gói cùng Node).');
+  }
   return run(process.execPath, [NPM_CLI, ...args], cwd);
 }
 
@@ -54,12 +59,30 @@ function main() {
     fail(`Tag v${version} đã tồn tại.`);
   }
 
-  for (const dir of PACKAGE_DIRS) {
-    const pkgPath = path.join(ROOT, dir, 'package.json');
-    const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
-    pkg.version = version;
-    fs.writeFileSync(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`);
-    runNpm(['install', '--package-lock-only', '--ignore-scripts', '--no-audit', '--no-fund'], path.join(ROOT, dir));
+  // Nếu bất kỳ bước nào lỗi giữa chừng, trả 3 package.json về nội dung cũ để không
+  // để lại worktree bẩn (lockfile có thể đã đổi — git checkout xử lý cả hai).
+  try {
+    for (const dir of PACKAGE_DIRS) {
+      const pkgPath = path.join(ROOT, dir, 'package.json');
+      const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+      pkg.version = version;
+      fs.writeFileSync(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`);
+      runNpm(['install', '--package-lock-only', '--ignore-scripts', '--no-audit', '--no-fund'], path.join(ROOT, dir));
+    }
+  } catch (error) {
+    const restoreTargets = PACKAGE_DIRS.flatMap((dir) => [
+      path.join(dir, 'package.json'),
+      path.join(dir, 'package-lock.json'),
+    ]);
+    for (const rel of restoreTargets) {
+      try {
+        run('git', ['checkout', '--', rel]);
+      } catch {
+        // file có thể chưa từng được theo dõi; bỏ qua
+      }
+    }
+    console.error(`Lỗi: không bump được version, đã khôi phục package.json/lockfile.\n${error.message}`);
+    process.exit(1);
   }
 
   const filesToAdd = PACKAGE_DIRS.flatMap((dir) => [

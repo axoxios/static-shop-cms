@@ -104,17 +104,18 @@ try {
     query(dirB, META_SQL),
   ];
   if (JSON.stringify(countsA) !== JSON.stringify(countsB) || JSON.stringify(metaA) !== JSON.stringify(metaB)) {
+    // process.exit() bỏ qua finally → dùng exitCode để trap dọn thư mục tạm vẫn chạy.
+    process.exitCode = 1;
     process.stderr.write(
       `Khôi phục KHÔNG khớp.\nA counts: ${JSON.stringify(countsA)}\nB counts: ${JSON.stringify(countsB)}\nA meta: ${JSON.stringify(metaA)}\nB meta: ${JSON.stringify(metaB)}\n`,
     );
-    process.exit(1);
+  } else {
+    process.stdout.write('Diễn tập khôi phục thành công. Số dòng mỗi bảng (A = B):\n');
+    for (const table of TABLES) {
+      process.stdout.write(`  ${table}: ${countsA[table]}\n`);
+    }
+    process.stdout.write(`  meta: ${metaA.length} khóa (khớp)\n`);
   }
-
-  process.stdout.write('Diễn tập khôi phục thành công. Số dòng mỗi bảng (A = B):\n');
-  for (const table of TABLES) {
-    process.stdout.write(`  ${table}: ${countsA[table]}\n`);
-  }
-  process.stdout.write(`  meta: ${metaA.length} khóa (khớp)\n`);
 } finally {
   if (KEEP) {
     process.stdout.write(`Giữ lại thư mục tạm: ${tmpDir}\n`);

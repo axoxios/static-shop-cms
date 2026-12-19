@@ -6,7 +6,7 @@ Tất cả thay đổi đáng chú ý của dự án được ghi tại đây th
 
 ### Added
 
-- **Tooling gốc:** ESLint 10 (flat config) + Prettier (kèm `lint`/`format` scripts), `.gitattributes`, `.nvmrc` (Node ≥ 22), `LICENSE` (MIT), `SECURITY.md`, `.editorconfig` được thay bằng quy ước thống nhất qua `.gitattributes`, Dependabot (npm hằng tuần × 4 thư mục + github-actions), lockfile cho cả 4 thư mục (cài bằng `npm ci`).
+- **Tooling gốc:** ESLint 10 (flat config) + Prettier (kèm `lint`/`format` scripts), `.gitattributes`, `.nvmrc` (Node ≥ 22), `LICENSE` (MIT), `SECURITY.md`, giữ `.editorconfig` hiện có, Dependabot (npm hằng tuần × 4 thư mục + github-actions), lockfile cho cả 4 thư mục (cài bằng `npm ci`).
 - **Schema:** quản lý schema bằng D1 migrations (`worker/migrations/0001_initial.sql`, thay `schema.sql`); scripts `npm run db:migrate:local|remote`.
 - **Kiểm thử Worker:** Vitest + `@cloudflare/vitest-plugin` chạy trong workerd với D1/R2 local — 71 test phủ TOTP/JWT (kể cả RFC 6238 vectors), chống replay/lockout, upload magic-bytes + giới hạn 5 MB, fail-closed 503, CSRF, publish/cooldown/retry-deploy.
 - **Kiểm thử Storefront:** Vitest cho logic tính giá/trạng thái (`computeProduct`/`computeCatalog`), env helpers, robots; script `npm run check` (`astro check`).

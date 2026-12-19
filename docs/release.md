@@ -25,7 +25,9 @@ npm run format:check
 
 # Toàn hệ thống (worker local + storefront build + restore drill)
 npm run integration
-npm run restore:drill
+
+# Diễn tập khôi phục riêng (script nằm trong worker/)
+(cd worker && npm run restore:drill)
 ```
 
 ## 2. Quy trình phát hành
@@ -64,7 +66,7 @@ npm run build   # yêu cầu WORKER_API_URL, BUILD_API_KEY, SITE_URL trong env
 
 Trên Cloudflare Pages đảm bảo có biến `WORKER_API_URL`, `BUILD_API_KEY` (secret), `SITE_URL` và `NODE_VERSION=22`.
 
-** storefront rebuild sau khi xuất bản:** bấm nút **Xuất bản** trong Admin (Worker gọi Deploy Hook) hoặc **Thử lại build** khi hook trước đó lỗi.
+**Storefront rebuild sau khi xuất bản:** bấm nút **Xuất bản** trong Admin (Worker gọi Deploy Hook) hoặc **Thử lại build** khi hook trước đó lỗi.
 
 ## 4. Smoke test sau deploy
 
@@ -76,7 +78,7 @@ Trên Cloudflare Pages đảm bảo có biến `WORKER_API_URL`, `BUILD_API_KEY`
 
 ## 5. Rollback
 
-- **Worker:** checkout tag/kommit trước đó rồi deploy lại:
+- **Worker:** checkout tag/commit trước đó rồi deploy lại:
   ```bash
   git checkout vX.Y.Z   # hoặc commit trước
   cd worker && npm ci && npm run deploy

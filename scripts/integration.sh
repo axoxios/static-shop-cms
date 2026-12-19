@@ -11,30 +11,46 @@ WORKER="$ROOT/worker"
 LOG="$ROOT/wrangler-integration.log"
 FAIL_LOG="$ROOT/storefront-fail.log"
 
+# shellcheck source=lib/integration-files.sh
+source "$ROOT/scripts/lib/integration-files.sh"
+
 # --- bảo vệ cấu hình local ---
-BACKED_UP=()
-for f in "$WORKER/wrangler.toml" "$WORKER/.dev.vars" "$STORE/.env"; do
-  if [ -e "$f" ]; then
-    mv -f "$f" "$f.integration-bak"
-    BACKED_UP+=("$f")
-  fi
-done
+CONFIG_FILES=("$WORKER/wrangler.toml" "$WORKER/.dev.vars" "$STORE/.env")
+integration_backup_files
 
 WRANGLER_PID=""
+kill_tree() {
+  local pid="$1" winpid child
+  [ -n "$pid" ] || return 0
+  kill -0 "$pid" 2>/dev/null || return 0
+  case "$(uname -s)" in
+    MINGW* | MSYS* | CYGWIN*)
+      # Git Bash: $! là PID của MSYS, taskkill cần WINPID (cột 4 của ps).
+      winpid="$(ps -p "$pid" 2>/dev/null | awk 'NR==2 {print $4}')"
+      if [ -n "$winpid" ]; then
+        taskkill //T //F //PID "$winpid" > /dev/null 2>&1 || true
+      fi
+      ;;
+    *)
+      for child in $(pgrep -P "$pid" 2>/dev/null || true); do
+        kill_tree "$child"
+      done
+      kill "$pid" 2>/dev/null || true
+      ;;
+  esac
+}
+
 cleanup() {
-  if [ -n "$WRANGLER_PID" ] && kill -0 "$WRANGLER_PID" 2>/dev/null; then
-    kill "$WRANGLER_PID" 2>/dev/null || true
+  local status=$?
+  # npx → node → workerd: phải kill cả cây, nếu không workerd giữ port 8787.
+  kill_tree "$WRANGLER_PID"
+  if [ "$status" -ne 0 ] && [ -f "$LOG" ]; then
+    # Giữ log để CI (bước if: failure) và người chạy đọc được nguyên nhân.
+    echo "integration FAIL: log wrangler còn tại $LOG (lỗi fail-closed build: $FAIL_LOG)" >&2
+  else
+    rm -f "$LOG" "$FAIL_LOG"
   fi
-  rm -f "$LOG" "$FAIL_LOG"
-  # khôi phục cấu hình local
-  for f in "${BACKED_UP[@]:-}"; do
-    [ -n "$f" ] || continue
-    mv -f "$f.integration-bak" "$f"
-  done
-  # xóa file mới tạo nếu trước đó không có
-  [ -e "$WORKER/wrangler.toml" ] && [ ! -e "$WORKER/wrangler.toml.integration-bak" ] && rm -f "$WORKER/wrangler.toml" || true
-  [ -e "$WORKER/.dev.vars" ] && [ ! -e "$WORKER/.dev.vars.integration-bak" ] && rm -f "$WORKER/.dev.vars" || true
-  [ -e "$STORE/.env" ] && [ ! -e "$STORE/.env.integration-bak" ] && rm -f "$STORE/.env" || true
+  integration_restore_files
 }
 trap cleanup EXIT
 
@@ -53,10 +69,14 @@ rm -rf .wrangler/state
 npx wrangler d1 migrations apply shop-cms-db --local -y
 
 # --- 2. Chạy wrangler dev ---
-npx wrangler dev --local --port 8787 > "$LOG" 2>&1 &
+# Gọi thẳng wrangler.js (không qua npx) để $! là node của wrangler, kill cả cây dễ hơn.
+node "$WORKER/node_modules/wrangler/bin/wrangler.js" dev --local --port 8787 > "$LOG" 2>&1 &
 WRANGLER_PID=$!
 READY=0
 for i in $(seq 1 60); do
+  if ! kill -0 "$WRANGLER_PID" 2>/dev/null; then
+    break
+  fi
   if curl -sf http://127.0.0.1:8787/api/health > /dev/null 2>&1; then
     READY=1
     break
@@ -65,7 +85,7 @@ for i in $(seq 1 60); do
 done
 if [ "$READY" -ne 1 ]; then
   cat "$LOG"
-  echo "integration FAIL: wrangler dev không sẵn sàng sau 60s" >&2
+  echo "integration FAIL: wrangler dev không sẵn sàng sau 60s (port 8787 có thể đang bị chiếm)" >&2
   exit 1
 fi
 

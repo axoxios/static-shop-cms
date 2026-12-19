@@ -6,4 +6,5 @@
 **/package-lock.json
 **/wrangler.toml
 docs/superpowers/**
+**/.superpowers/**
 **/.restore-drill/**

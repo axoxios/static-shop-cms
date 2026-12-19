@@ -21,15 +21,19 @@ function fail(message) {
   process.exit(1);
 }
 
-function run(cmd, args, cwd = ROOT) {
-  return execFileSync(cmd, args, { cwd, encoding: 'utf8', shell: false });
+function run(cmd, args, cwd = ROOT, extra = {}) {
+  return execFileSync(cmd, args, { cwd, encoding: 'utf8', shell: false, ...extra });
 }
 
 function runNpm(args, cwd) {
   if (!NPM_CLI) {
     fail('Không tìm thấy npm-cli.js của npm đang chạy (đặt npm_execpath hoặc dùng bản npm đóng gói cùng Node).');
   }
-  return run(process.execPath, [NPM_CLI, ...args], cwd);
+  return run(process.execPath, [NPM_CLI, ...args], cwd, {
+    // npm >= 11: user-level allow-scripts (npm run chuyển nó thành npm_config_*)
+    // bị chặn trong install scoped; bước này chỉ cập nhật lockfile nên an toàn khi tắt.
+    env: { ...process.env, npm_config_allow_scripts: '' },
+  });
 }
 
 function main() {
@@ -67,7 +71,10 @@ function main() {
       const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
       pkg.version = version;
       fs.writeFileSync(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`);
-      runNpm(['install', '--package-lock-only', '--ignore-scripts', '--no-audit', '--no-fund'], path.join(ROOT, dir));
+      runNpm(
+        ['install', '--package-lock-only', '--ignore-scripts', '--no-audit', '--no-fund'],
+        path.join(ROOT, dir),
+      );
     }
   } catch (error) {
     const restoreTargets = PACKAGE_DIRS.flatMap((dir) => [

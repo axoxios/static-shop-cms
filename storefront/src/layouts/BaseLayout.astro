@@ -1,5 +1,6 @@
 ---
 import '../styles/global.css';
+import { getSiteUrl } from '../lib/env';
 import { siteConfig } from '../site.config';
 
 interface Props {
@@ -20,7 +21,7 @@ const {
   showSearch = false,
 } = Astro.props;
 
-const rawSiteUrl = (import.meta.env.SITE_URL || process.env.SITE_URL || '').trim().replace(/\/+$/g, '');
+const rawSiteUrl = getSiteUrl();
 if (!rawSiteUrl) {
   throw new Error('[BaseLayout] Missing required SITE_URL environment variable for canonical/OG tags.');
 }

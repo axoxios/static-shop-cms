@@ -1,3 +1,5 @@
+import { getBuildApiKey, getWorkerApiUrl } from './env';
+
 export interface RawCategory {
   id: string;
   name: string;
@@ -138,8 +140,8 @@ export function computeCatalog(raw: RawCatalogSnapshot): ComputedCatalog {
 }
 
 export async function fetchAndComputeCatalog(): Promise<ComputedCatalog> {
-  const workerUrl = (import.meta.env.WORKER_API_URL || process.env.WORKER_API_URL || '').trim().replace(/\/+$/g, '');
-  const buildApiKey = (import.meta.env.BUILD_API_KEY || process.env.BUILD_API_KEY || '').trim();
+  const workerUrl = getWorkerApiUrl();
+  const buildApiKey = getBuildApiKey();
 
   if (!workerUrl || !buildApiKey) {
     throw new Error(

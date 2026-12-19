@@ -2,6 +2,13 @@
 
 Tất cả thay đổi đáng chú ý của dự án được ghi tại đây theo chuẩn [Semantic Versioning](https://semver.org/).
 
+## [0.2.1] - 2026-12-19
+
+### Changed
+
+- **Vitest 5:** nâng `vitest` từ `^4.1.12` lên `^5.1.2` ở `worker/` và `storefront/` (Dependabot PR #3, #5; CI và toàn bộ suite 71 + 19 test pass).
+- **Quyết định TypeScript:** từ chối bản nâng `~7.0.2` do Dependabot — `@astrojs/check` và `typescript-eslint` 8.x chưa hỗ trợ TS 7 (Đã đóng 3 PR #1, #2, #4; dự án tiếp tục ghim `~5.9.3`).
+
 ## [0.2.0] - 2026-12-19
 
 ### Added

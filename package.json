@@ -11,6 +11,7 @@
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "integration": "bash scripts/integration.sh",
     "release": "node scripts/release.mjs"
   },
   "devDependencies": {

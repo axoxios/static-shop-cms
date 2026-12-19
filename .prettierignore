@@ -1,0 +1,9 @@
+**/node_modules/**
+**/dist/**
+**/.astro/**
+**/.wrangler/**
+**/vendor/**
+**/package-lock.json
+**/wrangler.toml
+docs/superpowers/**
+**/.restore-drill/**

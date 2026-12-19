@@ -20,3 +20,10 @@ wrangler.toml
 *.log
 .DS_Store
 Thumbs.db
+
+# Local tool state
+**/.wrangler/
+coverage/
+**/.restore-drill/
+wrangler-integration.log
+storefront-fail.log

@@ -213,7 +213,7 @@ app.post('/api/auth/login', async (c) => {
     return c.json({ error: 'Nguồn yêu cầu không hợp lệ.' }, 403);
   }
 
-  let body: { code?: string } = {};
+  let body: { code?: string };
   try {
     body = await c.req.json();
   } catch {

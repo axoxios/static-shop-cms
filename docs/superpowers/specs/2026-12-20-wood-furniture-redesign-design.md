@@ -1,10 +1,10 @@
 # Đặc tả thiết kế: Redesign Storefront Nội Thất Gỗ — Xưởng Gỗ Sơn Hải
 
-**Phiên bản:** 1.4 (xử lý review vòng 4, đã đối chiếu mã nguồn)
+**Phiên bản:** 1.5 (xử lý review vòng 5, đã đối chiếu mã nguồn)
 **Trạng thái:** Chờ duyệt. Chủ shop cần xác nhận nội dung biên tập (tagline, hero, ảnh) trước khi go-live. Chưa có builder check độc lập (xem 8.4).
 **Repo:** `static-shop-cms`, căn cứ `main` @ `0398961` (`v0.2.1`, Astro `^7.5.2`, SSG)
 **Nhánh triển khai:** `feat/wood-furniture-redesign` (tách từ `0398961`, đã có commit spec `67e5898`)
-**Ngày lập:** 20/12/2026 · **Cập nhật:** 20/12/2026 (v1.4)
+**Ngày lập:** 20/12/2026 · **Cập nhật:** 20/12/2026 (v1.5)
 
 > Ghi chú: bản nháp gốc ghi `APPROVED` dựa trên các vai trò mô phỏng (Constraint Guardian, User Advocate, Integrator). Đó không phải phê duyệt của chủ shop, nên trạng thái là *Chờ duyệt* từ v1.1 trở đi.
 
@@ -53,7 +53,7 @@ Phương pháp: đọc mã nguồn và đối chiếu chuỗi bằng `sed`/`grep
 | 17 | Trang chi tiết có `onerror`, sticky CTA | ⚠ Chưa có. **Cả `ProductCard.astro:13` lẫn ảnh chính `san-pham/[slug].astro:59-68` đều không có `onerror`.** Không có thanh CTA đáy. Chỉ có `ShareButton` | `ProductCard.astro:13`, `san-pham/[slug].astro:59-68` |
 | 18 | Chưa có `hero-living-room.png` | Đúng. `storefront/public/` chỉ có `favicon.svg` và `placeholder-product.svg` | liệt kê thư mục |
 | 19 | Danh sách màu hard-code | Đúng và còn nhiều hơn bản nháp. Xem bảng 4.3 | `global.css` |
-| 20 | Xung đột với `engineering-hardening` | ⚠ **Đã merge một phần.** `0c436dc`, `eba98bc`, `d60a67e` đều là tổ tiên của `origin/main` và của `HEAD` (đã kiểm bằng `git merge-base --is-ancestor`). Thuộc tính ảnh có trên `ProductCard.astro:13` (`width`/`height`/`loading`/`decoding`, không có `fetchpriority`) và `san-pham/[slug].astro:60-68` (`width`/`height`/`fetchpriority`/`decoding`). Plan `docs/superpowers/plans/2026-12-19-engineering-hardening.md` có 87 dòng `- [ ]` (lệnh grep `\[ \]` cho 88 lần, một lần nằm trong dòng hướng dẫn đầu plan), 0 `- [x]`. Xem 8.3 | `git merge-base`, plan, file tương ứng |
+| 20 | Xung đột với `engineering-hardening` | ⚠ **Đã merge một phần.** `0c436dc`, `eba98bc`, `d60a67e` đều là tổ tiên của `origin/main` và của `HEAD` (đã kiểm bằng `git merge-base --is-ancestor`). Thuộc tính ảnh có trên `ProductCard.astro:13` (`width`/`height`/`loading`/`decoding`, không có `fetchpriority`) và `san-pham/[slug].astro:60-68` (`width`/`height`/`fetchpriority`/`decoding`). Plan `docs/superpowers/plans/2026-12-19-engineering-hardening.md` có 88 dòng `- [ ]` (đo lại v1.5, #80), 0 `- [x]`. Xem 8.3 | `git merge-base`, plan, file tương ứng |
 | 21 | Favicon và placeholder dùng bảng màu cũ | Đúng. `favicon.svg` có fill `#ee4d2d`. `placeholder-product.svg` dùng slate | `storefront/public/*.svg` |
 | 22 | `defaultOgImage` là ảnh SVG | Đúng. Giá trị hiện tại là `'/placeholder-product.svg'`. Đổi sang raster khi ảnh hero được duyệt (quyết định #13, điều chỉnh ở #47) | `site.config.ts:12`, `BaseLayout.astro:18,31-34` |
 | 23 | `DECISIONS.md` N1–N8 là ràng buộc | Đúng. Thiết kế này tuân thủ N1, N2, N7, N8. N6 được xử lý ở quyết định #12 | `DECISIONS.md:22-29` |
@@ -323,7 +323,7 @@ Nguyên tắc: không bao giờ hiển thị thông tin liên hệ hay chính s�
   - **Thêm prop `pageClass?: string`** và gắn vào `<body class={pageClass}>` (hiện `BaseLayout.astro:57` không có class). Trang chi tiết truyền `pageClass="page-product"`. Đây là thay đổi cần làm, quyết định #24.
   - Footer hiển thị nội dung theo mục 6.1 (7). Cỡ chữ 14px.
   - Không đổi `showSearch` mặc định (`false`). Trang chi tiết không có ô tìm kiếm.
-  - Script nhỏ trong `<head>`: `document.documentElement.classList.add('js')` (#65).
+  - Script nhỏ trong `<head>` phải là `<script is:inline>document.documentElement.classList.add('js')</script>` (#74). Không dùng `<script>` thường: Astro gom nó thành module defer, chạy sau khi parse, nên class `js` có thể đến sau lần render đầu. Kiểm chứng ở mục 9.
 - Giữ nguyên các thuộc tính đã có trên `main` (kế hoạch hardening yêu cầu, xem 8.3):
   - `width`, `height`, `decoding="async"` trên mọi ảnh.
   - `fetchpriority="high"` trên ảnh chính (ảnh hero và ảnh gallery chính).
@@ -337,7 +337,7 @@ Nguyên tắc: không bao giờ hiển thị thông tin liên hệ hay chính s�
 1. **Announcement Bar:** chỉ render khi `siteConfig.announcement !== ''`.
 2. **Header:** logo và tên `Xưởng Gỗ Sơn Hải`, ô tìm kiếm tiếng Việt không dấu (chuẩn hoá NFD, bỏ dấu, `đ → d`, không phân biệt hoa thường). Link neo chỉ hiện khi section tương ứng được render: `#khong-gian` (khi có `livingSpaces`), `#san-pham` (luôn có), `#cau-chuyen` (khi có `brandStory.body`). Tìm kiếm theo tên sản phẩm. Chiều cao header đo bằng `ResizeObserver` vào `--header-h` (4.2, quyết định #40). Bố cục 375px ghi ở 4.2.
 3. **Hero** (render khi `hero.title` hoặc `hero.image` có giá trị. Với P0 mặc định cả hai rỗng, hero không render, #56):
-   - Khung `.hero { position: relative; aspect-ratio: 16 / 9; }` (từ 768px). Dưới 768px dùng `aspect-ratio: 4 / 3` để chữ và nút vừa ở 375px. Chiều cao cố định nên không CLS. Thẻ `<img>` **tuyệt đối** trong `.hero` (`position: absolute; inset: 0; object-fit: cover; width: 100%; height: 100%`), không dùng CSS `background-image`. Thuộc tính: `src="/hero-living-room.png"`, `alt` lấy từ `hero.imageAlt`, `width="1280" height="720"`, `fetchpriority="high"`, `decoding="async"`. **Không lazy** (hero là phần tử LCP).
+   - Khung `.hero { position: relative; aspect-ratio: 16 / 9; }` (từ 768px). Dưới 768px dùng `aspect-ratio: 4 / 3` để chữ và nút vừa ở 375px. Chiều cao cố định nên không CLS. Thẻ `<img>` **tuyệt đối** trong `.hero` (`position: absolute; inset: 0; object-fit: cover; width: 100%; height: 100%`), không dùng CSS `background-image`. Thuộc tính: `src={siteConfig.hero.image}` (nguồn duy nhất, #75), `alt` lấy từ `hero.imageAlt`, `width="1280" height="720"`, `fetchpriority="high"`, `decoding="async"`. **Không lazy** (hero là phần tử LCP). Đường dẫn ảnh hero chỉ khai báo trong `site.config.ts` (`hero.image`); template không chứa tên file.
    - Lớp phủ `var(--hero-overlay)` (`rgba(41,40,32,0.70)`) bên trên ảnh, dưới chữ. Chữ dùng `--on-primary`. Eyebrow có đường kẻ 24px `--accent` phía trước, không dùng `--accent-text`.
    - Lý do 0.70 thay vì 0.65: tính trên nền trắng đã composite (trường hợp xấu nhất), `--on-primary` đạt khoảng `5,5:1` với 0.70 và khoảng `4,7:1` với 0.65. Cả hai đều đạt AA 4,5:1. Chọn 0.70 để có biên an toàn. Quyết định #20, #55 (v1.4 sửa: v1.3 ghi 0.65 không đạt AA, sai).
    - H1: 28px mobile, 40px desktop. Nút CTA dùng `.btn-primary--inverse` (mục 6.3): nền `--surface`, chữ `--primary` (`14.80:1`). Nút cuộn tới `#san-pham`. Không có nút CTA khi `ctaLabel` rỗng. Focus trên hero dùng `--on-primary`, không dùng `--primary` (#60).
@@ -408,6 +408,7 @@ Nguyên tắc: không bao giờ hiển thị thông tin liên hệ hay chính s�
        displayMinPrice: number;
        sort_order: number;
        updated_at: string;
+       effectiveOutOfStock?: boolean; // chỉ là dữ liệu cho test N2, không tham gia lọc giá hay chế độ (#79)
      }
      export type PriceBucket = 'all' | 'lt3' | '3to10' | '10to20' | 'gte20';
      export type SortKey = 'default' | 'price_asc' | 'price_desc';
@@ -429,10 +430,10 @@ Nguyên tắc: không bao giờ hiển thị thông tin liên hệ hay chính s�
      - `mode: 'space'`: giữ sản phẩm có `category_id` nằm trong `categoryIds`. Sản phẩm `null` bị loại.
      - Tìm kiếm: `normalizeVi(name).includes(query)`. `query` được `trim()` ở `index.astro:75`, và `filterAndSort` cũng tự `normalizeVi(query.trim())` (idempotent, #62). Query rỗng hoặc chỉ có khoảng trắng: không lọc theo tên.
      - Sắp xếp `price_asc` / `price_desc` theo `displayMinPrice`. Khi bằng giá, hoặc khi `sort === 'default'`, so sánh `sort_order` tăng dần rồi `updated_at` giảm dần (khớp `index.astro:92-93`).
-     - Out-of-stock không bị đẩy xuống cuối (N2).
+     - Out-of-stock không bị đẩy xuống cuối (N2). `effectiveOutOfStock` không dùng để lọc theo giá hay chế độ; nó chỉ là dữ liệu đầu vào để test N2 (#79).
 
    - **Catalog lỗi (v1.3, quyết định #48):** nếu `/catalog.json` lỗi khi tải phía client, script ẩn `.filter-bar` và khối Không gian sống (`#khong-gian`). Lưới SSR vẫn giữ nguyên, không bị xóa. Thay vì để chip và select hiện ra nhưng không làm gì, ẩn hẳn chúng. Ghi vào mục 7.
-   - **Không có JS (v1.4, #65, thay #49 của v1.3):** script nhỏ trong `<head>` của `BaseLayout` thêm class `js` vào `<html>`. CSS `html:not(.js) .filter-bar { display: none; }` nên khi không có JS, chip và select bị ẩn và không còn điều khiển chết. Lưới SSR đầy đủ vẫn xem được. Chấp nhận, ghi rõ.
+   - **Không có JS (v1.4, #65, thay #49 của v1.3):** script nhỏ `<script is:inline>` trong `<head>` của `BaseLayout` thêm class `js` vào `<html>` (#74). CSS `html:not(.js) .filter-bar { display: none; }` nên khi không có JS, chip và select bị ẩn và không còn điều khiển chết. Lưới SSR đầy đủ vẫn xem được. Chấp nhận, ghi rõ.
 6. **Câu chuyện thương hiệu (`#cau-chuyen`) và Cam kết dịch vụ:** render có điều kiện theo mục 5.2. Hiện chưa có nội dung nên ẩn.
 7. **Footer:** luôn có tên thương hiệu và copyright. Các dòng sau chỉ hiện khi có cấu hình: hotline (`hotlineDisplay`, liên kết `tel:`), Zalo, địa chỉ, giờ mở cửa. Không để dòng trống. Cỡ chữ 14px, màu `--muted-text`. Hiện tại footer chỉ có copyright (`BaseLayout.astro:76-78`).
 
@@ -467,7 +468,9 @@ Nguyên tắc: không bao giờ hiển thị thông tin liên hệ hay chính s�
   - Viền `--muted` (không dùng `--border` cho control). Chữ `--primary`.
   - Biến thể đang chọn: viền `--primary`, nền `--secondary`, chữ `--primary` weight 600.
   - **Biến thể hết hàng:** chữ `--muted-text`, viền `--muted`, kèm hậu tố ` (Hết hàng)` (v1.3, quyết định #51: giữ đúng chuỗi hiện có tại `[slug].astro:131`, không đổi thành "· Hết hàng"). Hậu tố nằm trong nhãn nút, cùng cỡ chữ với nút. **Không** dùng `opacity` (`opacity: .55` làm `#333` còn `3.23:1`, không đạt AA). Vẫn bấm được để khách hỏi, quyết định #22.
-  - Chọn biến thể cập nhật giá, badge, ảnh chính và dòng "Đang xem".
+  - Chọn biến thể cập nhật **đồng thời** `#price-current`, `.cta-price`, badge, ảnh chính, dòng "Đang xem" (`.cta-context`) và nhãn nút Zalo (#77). Hai vị trí giá cùng hiện dưới 768px, nên JS phải ghi cả hai; nếu không sẽ lệch giá.
+    - Nút Zalo mang `data-cta-zalo`, `data-label-default="Nhắn Zalo"` và `data-label-oos="Hỏi khi có hàng"`. Khi `isOos`, JS đổi nhãn sang `data-label-oos`; khi không, trả về `data-label-default`. `href` không đổi (`zaloUrl`).
+    - Tên biến thể đọc từ `data-variant-name` (thuộc tính mới, gắn trên nút `.variant-btn`). Hiện nút chỉ có `data-variant-id`, `data-price`, `data-original-price`, `data-status`, `data-image-url`.
   - Biến thể mặc định là biến thể đầu tiên `active` (`initialVariant`, như `san-pham/[slug].astro:22`), nếu không có thì biến thể đầu tiên.
 - **Định nghĩa `isOos`** (khớp logic `initialOutOfStock` hiện tại, `san-pham/[slug].astro:26-27`):
   `isOos = product.status === 'out_of_stock' || selectedVariant?.status === 'out_of_stock'`.
@@ -475,7 +478,7 @@ Nguyên tắc: không bao giờ hiển thị thông tin liên hệ hay chính s�
   - Khi `isOos`: badge `Hết hàng` hiện, và nút Zalo đổi nhãn thành **"Hỏi khi có hàng"**. Nút Gọi điện giữ nhãn "Gọi điện". Hành vi (liên kết tel/Zalo) không đổi, quyết định #10.
 - **Thanh CTA (một component duy nhất):**
   - Chỉ render khi có ít nhất một trong hai nút (`hotlineTel` hoặc `zaloUrl` không rỗng).
-  - Cấu trúc: `<nav class="cta-bar" aria-label="Liên hệ nhanh">` gồm hai hàng. **Hàng 1:** `.cta-price` (giá hiện tại) và `.cta-context` (dòng "Đang xem: {tên biến thể} · {giá}", ẩn khi sản phẩm không có biến thể). Cả hai cắt bằng `text-overflow: ellipsis`, với `min-width: 0` để ellipsis hoạt động trong flex. **Hàng 2:** hai nút chia đều `flex: 1 1 0`: **Gọi điện** (`tel:`) dùng `.btn-primary`; **Nhắn Zalo** (`zaloUrl`, hoặc "Hỏi khi có hàng" khi `isOos`) dùng `.btn-outline` (mục 6.3, #58).
+  - Cấu trúc: `<nav class="cta-bar" aria-label="Liên hệ nhanh">` gồm hai hàng. **Hàng 1:** `.cta-price` (giá hiện tại) và `.cta-context` (dòng "Đang xem: {tên biến thể} · {giá}", ẩn khi sản phẩm không có biến thể). Cả hai đặt `white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0` (#76). Ellipsis chỉ hiện trên một dòng khi có `nowrap` và `overflow: hidden`; `min-width: 0` cho phép phần tử co lại trong flex. Nhờ vậy hàng 1 luôn một dòng và ngưỡng 120px ở #59 có nghĩa. **Hàng 2:** hai nút chia đều `flex: 1 1 0`: **Gọi điện** (`tel:`) dùng `.btn-primary`; **Nhắn Zalo** (`zaloUrl`, hoặc "Hỏi khi có hàng" khi `isOos`) dùng `.btn-outline` (mục 6.3, #58).
   - **Dòng "Đang xem" (v1.3):** ẩn hoàn toàn khi sản phẩm không có biến thể (`product.variants.length === 0`, `[slug].astro:114` là điều kiện render Variant Selector). Khi đó thanh CTA chỉ còn giá và hai nút.
   - **Dưới 768px:** `position: fixed; bottom: 0; left: 0; right: 0;` nền `--surface`, viền trên `--border`, `padding: 8px max(16px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left))` (thứ tự CSS: trên, phải, dưới, trái; #70), `gap: 8px` giữa các hàng và nút, nút `min-height: 44px`.
   - **Từ 768px:** `position: static`, nằm trong cột thông tin sản phẩm ngay dưới chọn biến thể. Không fixed, không padding đáy. Ẩn hàng 1 (giá và "Đang xem") vì giá đã có trong `.price-box` và Variant Selector nằm ngay phía trên. Chỉ giữ hàng 2 (hai nút) (#59).
@@ -506,7 +509,7 @@ Nguyên tắc: không bao giờ hiển thị thông tin liên hệ hay chính s�
 |---|---|
 | `storefront/src/site.config.ts` | Bỏ `as const`, thêm `interface SiteConfig` (5.1). Điền thông tin Xưởng Gỗ Sơn Hải. Các trường marketing để trống (Q1). `defaultOgImage` giữ SVG ở P0 |
 | `storefront/src/styles/global.css` | `[hidden]` đầu file, token mới (4.1, 4.3), thang cỡ chữ và khoảng cách (4.4), `--header-h` và `scroll-margin-top`, `prefers-reduced-motion`, `:focus-visible`, `.chips` một hàng cuộn có `padding: 4px`, `.chip { flex: 0 0 auto; white-space: nowrap; }`, lưới 2 → 3 → 4, `.filter-details` (`display: contents` từ 768px), `.cta-bar` (hai hàng), `.btn-primary`, `.btn-primary--inverse`, `.btn-outline`, `.hero` (16:9, 4:3 dưới 768px), `html:not(.js) .filter-bar`, `body.page-product { --header-h: 0px; }`, `.page-wrap` safe-area, footer, toast (`.toast--visible`, `bottom` theo `--cta-h`) |
-| `storefront/src/layouts/BaseLayout.astro` | `viewport-fit=cover`, prop `pageClass` (6.0), Announcement Bar có điều kiện, footer có nội dung (6.1 mục 7), tagline và mô tả có điều kiện (5.2), script `js` trong `<head>` (6.1 mục 5, #65) |
+| `storefront/src/layouts/BaseLayout.astro` | `viewport-fit=cover`, prop `pageClass` (6.0), Announcement Bar có điều kiện, footer có nội dung (6.1 mục 7), tagline và mô tả có điều kiện (5.2), script `js` `<script is:inline>` trong `<head>` (6.1 mục 5, #65, #74) |
 | `storefront/src/components/ProductCard.astro` | Tỷ lệ `1/1`, badge và giá theo bảng màu mới, **thêm** `onerror` một lần (v1.3), giữ `width`/`height`/`loading`/`decoding` |
 | `storefront/src/components/ShareButton.astro` | Giữ luồng `navigator.share` → clipboard → `execCommand`. Toast: `role="status"` luôn có trong DOM, bật bằng `.toast--visible`, bỏ `hidden` (6.2). Đổi màu |
 | `storefront/src/pages/index.astro` | Hero (`<img>` tuyệt đối, có điều kiện), `<section id="san-pham">`, chip theo `ActiveFilter`, nhãn "Đang lọc", `<details class="filter-details">` với `#price-select` và `#sort-select`, `summary` có đếm, empty state có "Xóa bộ lọc", map `categorySlugs` lúc build và `data-category-ids`, ẩn chip rỗng, ẩn `.filter-bar` và khối Không gian sống khi catalog lỗi. Logic thuần chuyển sang `lib/filter.ts` |
@@ -560,7 +563,7 @@ Nguyên tắc: không bao giờ hiển thị thông tin liên hệ hay chính s�
 
 ### 8.1. Quyết định đã khóa
 
-Quyết định #1–#4 giữ từ bản nháp. Quyết định #5 trở đi được thêm khi xử lý vòng review. Mục **(v1.2)** đánh dấu quyết định mới hoặc đổi trong vòng 2. Mục **(v1.3)** đánh dấu quyết định mới hoặc sửa trong vòng 3. Mục **(v1.4)** đánh dấu quyết định mới hoặc sửa trong vòng 4 (#56 trở đi). Quyết định #17 của v1.1 đã bị bỏ (xem bên dưới).
+Quyết định #1–#4 giữ từ bản nháp. Quyết định #5 trở đi được thêm khi xử lý vòng review. Mục **(v1.2)** đánh dấu quyết định mới hoặc đổi trong vòng 2. Mục **(v1.3)** đánh dấu quyết định mới hoặc sửa trong vòng 3. Mục **(v1.4)** đánh dấu quyết định mới hoặc sửa trong vòng 4 (#56 trở đi). Mục **(v1.5)** đánh dấu quyết định mới hoặc sửa trong vòng 5 (#73 trở đi). Quyết định #17 của v1.1 đã bị bỏ (xem bên dưới).
 
 | # | Quyết định | Phương án khác đã cân nhắc | Lý do chọn |
 |---|---|---|---|
@@ -637,6 +640,14 @@ Quyết định #1–#4 giữ từ bản nháp. Quyết định #5 trở đi đ�
 | #70 | (v1.4, điểm 18) Safe-area ngang áp cho `.header-inner`, `.site-footer`, `.cta-bar` (ngoài `.page-wrap`): `max(16px, env(safe-area-inset-left/right))` | Chỉ `.page-wrap` (v1.3) | Header, footer và thanh CTA cũng sát mép khi landscape trên thiết bị có tai thỏ |
 | #71 | (v1.4, điểm 19) Touch target 44px thêm `summary` và `select` của bộ lọc trên mobile | Giữ danh sách cũ | Đây là điều khiển chính trên mobile |
 | #72 | (v1.4, điểm 21) Ảnh og và hero chỉ dùng 1280×720 (16:9). Bỏ khuyến nghị 1200×630 | Cover-crop về 1200×630 | Không tạo ảnh mới, không thêm bước xử lý. Tỷ lệ 16:9 khác 1,91:1 được ghi nhận, kiểm bằng công cụ debug (A10) |
+| #73 | (v1.5, điểm 8) **Chờ xác nhận:** có hoãn `mode: 'space'` và thẻ Không gian sống sang P1 không (P0 `livingSpaces: []`). Mặc định v1.5: giữ trong P0 để không phải làm lại khi chủ shop điền nội dung | Hoãn sang P1 | Đây là quyết định phạm vi của chủ sản phẩm. Giữ trong P0 để không phải làm lại. Đường code đã có test (5.3) |
+| #74 | (v1.5, điểm 2) Cờ `js` dùng `<script is:inline>` trong `<head>` (6.0, 6.1 mục 5, 6.4) | `<script>` thường | Astro gom `<script>` thường thành module chạy sau khi parse, nên class `js` có thể đến sau lần render đầu. `is:inline` giữ đúng vị trí. Kiểm bằng `dist/index.html` (mục 9) |
+| #75 | (v1.5, điểm 5) Một nguồn cho ảnh hero: `siteConfig.hero.image`, template chỉ đọc biến này. Tên file giữ `hero-living-room.png` (#66) | Hard-code `/hero-living-room.png` trong template (v1.4, 6.1 mục 3) | Đổi cấu hình ở một chỗ. Spec không có tên `.jpg` cho ảnh hero, nên không có xung đột `.jpg`/`.png` để chốt |
+| #76 | (v1.5, điểm 4) `.cta-price` và `.cta-context`: `white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0` | Chỉ `text-overflow` và `min-width: 0` (v1.4) | Ellipsis một dòng cần cả `nowrap` và `overflow: hidden`. Hàng 1 luôn một dòng, nên ngưỡng 120px (#59) có nghĩa |
+| #77 | (v1.5, điểm 1) Đồng bộ thanh CTA khi đổi biến thể: JS ghi cả `#price-current` và `.cta-price`, `.cta-context`, nhãn Zalo qua `data-cta-zalo`, `data-label-default`, `data-label-oos`; tên biến thể qua `data-variant-name` | Chỉ cập nhật giá, badge, ảnh (v1.4) | Dưới 768px hai vị trí giá cùng hiện, nếu không đồng bộ sẽ lệch. Nhãn Zalo phải đổi theo `isOos` |
+| #78 | (v1.5, điểm 3) Cổng pha 4 và mục 8.3 mục 3 chạy `scripts/integration.sh`, script tạo build `empty` rồi `seeded` và gọi `ci-assert.mjs` cho từng build | `npm run build` đơn lẻ kèm `ci-assert.mjs` (v1.4) | `ci-assert.mjs` nhận `<mode>` và `<distDir>` (dòng 6–11), và cần hai build khác trạng thái. `npm run build` một lần không tạo đủ |
+| #79 | (v1.5, điểm 6) `FilterItem.effectiveOutOfStock?: boolean`, chỉ là dữ liệu cho test N2, không tham gia lọc giá hay chế độ | Không khai báo trường (v1.4), test N2 dùng trường không tồn tại | Test N2 cần đầu vào có trường này. Quy tắc N2 không đẩy out-of-stock xuống cuối nên trường không ảnh hưởng sắp xếp |
+| #80 | (v1.5, điểm 7) Plan ghi 88 dòng `- [ ]`, 0 `- [x]`, kèm ghi chú: số này không phải bằng chứng trạng thái | Bỏ hẳn số đếm | Giữ số đo được để đối chiếu, nhưng không dựa vào nó. Đo ngày 20/12/2026: `- \[ \]` và `\[ \]` đều cho 88 dòng, nên không có dòng hướng dẫn nào khác khớp mẫu |
 
 ### 8.2. Kết quả review đã xử lý
 
@@ -704,6 +715,19 @@ Ngoài danh sách trên, v1.4 sửa thêm: (a) 4.1, 6.1 mục 3 và #20, #55 ghi
 
 **Ghi chú về điểm 2 và điểm 17:** reviewer nêu `ProductCard` có `onerror` để làm mẫu. Kiểm tra cho thấy `ProductCard.astro:13` không có `onerror`, nên spec thêm nó như yêu cầu mới, không phải cú pháp sẵn có. Về ảnh hero, spec chỉ giữ các chi tiết đã xác nhận bằng mắt (phòng khách cổ điển, sofa nhung, lò sưởi đá cẩm thạch, cửa sổ khung gỗ, không có người) và không thêm chi tiết nào khác.
 
+**Vòng 5 (v1.4 → v1.5):** 8 điểm từ reviewer, đã đối chiếu mã nguồn. Không có điểm nào bị bác bỏ hoàn toàn; điểm 5 bị sửa một phần vì một khẳng định sai.
+
+| Điểm | Vấn đề | Xử lý trong v1.5 |
+|---|---|---|
+| 1 | Thanh CTA không đồng bộ khi đổi biến thể | **Đúng.** `san-pham/[slug].astro:195-233` chỉ ghi `#price-current`, giá gạch, badge, badge hết hàng, ảnh. Đã sửa 6.2 mục "Chọn biến thể", #77 |
+| 2 | Cờ `js` cần `is:inline` | **Đúng.** `BaseLayout.astro` hiện không có script nào trong `<head>`. Đã sửa 6.0, 6.1 mục 5, 6.4, #74, thêm bước kiểm `dist/index.html` (mục 9) |
+| 3 | Cổng pha 4 cần hai build | **Đúng.** `scripts/integration.sh:109-121` build `empty`, rồi `seeded` sau seed D1, và chạy `ci-assert.mjs` cho từng bản. `ci-assert.mjs:6-11` nhận `<mode>` và `<distDir>` từ argv. Đã sửa 8.3 mục 3, 8.5 pha 4, #78 |
+| 4 | `.cta-price` và `.cta-context` cần `nowrap` | **Đúng.** Đã sửa 6.2 hàng 1, #76. Bổ sung `overflow: hidden` vì ellipsis một dòng cần cả hai |
+| 5 | Một nguồn cho ảnh hero; chốt `.jpg` hay `.png` | **Một phần đúng.** Hard-code `/hero-living-room.png` trong 6.1 mục 3 là đúng và đã sửa (#75). **Sai** ở chỗ `.jpg`: spec không có tên file `.jpg` nào cho ảnh hero (grep `jpg`/`jpeg` chỉ thấy ở A6, A10, §7 và các dòng #18, #66). Giữ `.png` theo #66 |
+| 6 | `FilterItem` thiếu `effectiveOutOfStock` | **Đúng.** Đã thêm vào interface và quy tắc 6.1 mục 5, #79 |
+| 7 | Đếm checkbox sai | **Đúng.** Đo lại: 88 dòng `- [ ]`, 0 `- [x]`. Spec v1.4 ghi 87 và giải thích "một lần trong dòng hướng dẫn", điều này không đúng (cả hai lệnh grep đều cho 88 dòng). Sửa thành 88 kèm ghi chú, §2 dòng 56, 8.3, #80 |
+| 8 | Hoãn `mode: 'space'` sang P1 | **Không đổi thiết kế.** Theo yêu cầu, giữ trong P0 và thêm #73 "Chờ xác nhận" với mặc định v1.5 |
+
 ### 8.3. Phần còn lại của plan `engineering-hardening`
 
 **Đã có trên `main` (đã kiểm bằng `git merge-base --is-ancestor`):**
@@ -711,17 +735,17 @@ Ngoài danh sách trên, v1.4 sửa thêm: (a) 4.1, 6.1 mục 3 và #20, #55 ghi
 - Artifact từ plan: `.github/workflows/ci.yml`, `.nvmrc`, `.gitattributes`, `.prettierrc.json` (cùng `.prettierignore`), `scripts/ci-assert.mjs`.
 - Thuộc tính ảnh trên `main`: `ProductCard.astro:13` (`width="400" height="400" loading="lazy" decoding="async"`), `san-pham/[slug].astro:60-68` (`width="840" height="840" fetchpriority="high" decoding="async"` và thumbnail `width="64"`).
 
-**Chưa xác minh:** plan `docs/superpowers/plans/2026-12-19-engineering-hardening.md` có 87 dòng `- [ ]` (lệnh grep `\[ \]` cho 88 lần, một lần nằm trong dòng hướng dẫn đầu plan), 0 `- [x]`. Checkbox không đáng tin làm bằng chứng. Cần đối chiếu từng task với `git log` và file thực tế trước khi coi là xong.
+**Chưa xác minh:** plan `docs/superpowers/plans/2026-12-19-engineering-hardening.md` có 88 dòng `- [ ]` (đo lại v1.5, #80), 0 `- [x]`. Checkbox không đáng tin làm bằng chứng. Cần đối chiếu từng task với `git log` và file thực tế trước khi coi là xong.
 
 **Thứ tự triển khai:**
 1. **Không cần rebase** nếu `origin/main` vẫn ở `0398961` (merge-base của nhánh). Bước này là no-op hiện tại. Kiểm lại `origin/main` ngay trước khi merge, vì lịch sử remote từng bị viết lại (force-push ngày 19/12/2026). Nếu `origin/main` đã tiến, rebase lên nó.
 2. Giữ nguyên các thuộc tính ảnh (`width`, `height`, `fetchpriority`, `decoding`, `loading`). `scripts/ci-assert.mjs` (dòng 69, 78) kiểm tra các chuỗi này.
-3. Sau khi có thay đổi, chạy `npm run lint`, `npm run format:check`, `npm run check`, `npm test` (storefront), `ci-assert.mjs` và build để xác nhận thuộc tính còn đủ.
+3. Sau khi có thay đổi, chạy `npm run lint`, `npm run format:check`, `npm run check`, `npm test` (storefront), rồi `scripts/integration.sh` (#78) để xác nhận thuộc tính còn đủ trên hai build `empty` và `seeded`.
 
 ### 8.4. Trạng thái phê duyệt
 
 - Bản nháp gốc ghi `APPROVED` dựa trên vai trò mô phỏng (Constraint Guardian, User Advocate, Integrator). Không phải phê duyệt của chủ shop.
-- Trạng thái hiện tại: **Chờ duyệt**. Giữ nguyên qua v1.4.
+- Trạng thái hiện tại: **Chờ duyệt**. Giữ nguyên qua v1.5.
 - Chưa có builder check độc lập (subagent đọc spec như người xây dựng). Nên chạy trước khi tiến tới `writing-plans`.
 
 ---
@@ -733,7 +757,7 @@ Mỗi pha phải qua cổng trước khi sang pha sau. Cổng chung: `npm run ch
 1. **Pha 1, nền CSS:** `[hidden] { display: none !important; }`, token mới (4.1), thang cỡ chữ và khoảng cách (4.4), `prefers-reduced-motion`, `:focus-visible`. Cổng: cổng chung pass.
 2. **Pha 2, `site.config.ts`:** `interface SiteConfig` và bỏ `as const` (5.1). Cổng: cổng chung pass, không lỗi TS2367.
 3. **Pha 3, `lib/filter.ts` và `filter.test.ts`:** viết test đỏ trước theo mục 9, sau đó viết hàm cho xanh. Cổng: `npm test` pass và đủ mọi ca của mục 9.
-4. **Pha 4, `BaseLayout`, `ProductCard`, `ShareButton`:** `viewport-fit=cover`, `pageClass`, `--header-h`, script `js` trong `<head>`, `html:not(.js) .filter-bar`, `onerror` của thẻ, toast `role="status"` luôn trong DOM. Cổng: cổng chung và `scripts/ci-assert.mjs` pass.
+4. **Pha 4, `BaseLayout`, `ProductCard`, `ShareButton`:** `viewport-fit=cover`, `pageClass`, `--header-h`, script `<script is:inline>` `js` trong `<head>` (#74), `html:not(.js) .filter-bar`, `onerror` của thẻ, toast `role="status"` luôn trong DOM. Cổng: cổng chung và `scripts/integration.sh` pass (#78). Script này tạo hai build (`empty`, rồi `seeded` sau khi seed D1 local) và gọi `node scripts/ci-assert.mjs <empty|seeded> <dist>` cho từng build. `npm run build` một lần không đủ. Thêm: `dist/index.html` có thẻ `js` trong `<head>` (mục 9).
 5. **Pha 5, `index.astro`:** chip, bộ lọc, empty state, nối `lib/filter.ts`. Cổng: cổng chung và kiểm tay các mục lọc trong mục 9.
 6. **Pha 6, `san-pham/[slug].astro`, `404.astro`, placeholder SVG, favicon:** thanh CTA hai hàng, `.btn-outline`, `onerror` ảnh chính, `isOos`. Cổng: cổng chung và đo `.cta-bar` ở 375px (≤ 120px).
 7. **Pha 7, hero (chỉ khi Q2 được duyệt):** `hero-living-room.png`, `hero.title` và `hero.image` trong `site.config.ts`, `defaultOgImage`. Cổng: cổng chung và các mục hero, og:image trong mục 9.
@@ -753,6 +777,9 @@ Pha 1 đến 6 ship được khi Q2 chưa duyệt. Pha 7 là tùy chọn.
 - [ ] Thiếu một trong 3 biến thì build fail (đúng hành vi fail-closed).
 - [ ] `catalog.json` tải được, không có sản phẩm `hidden`.
 - [ ] `grep` HTML build xác nhận `width`, `height`, `fetchpriority`, `decoding` còn trên ảnh chính và thumbnail (mục 8.3, `scripts/ci-assert.mjs`).
+- [ ] `scripts/integration.sh` pass, gồm hai build `empty` và `seeded` đều qua `ci-assert.mjs` (#78).
+- [ ] `dist/index.html`: thẻ `<script is:inline>` chứa `classList.add('js')` nằm trong `<head>`, không có `type="module"` hay `src` (#74).
+- [ ] Chuỗi `/hero-living-room.png` chỉ xuất hiện trong `storefront/src/site.config.ts` (`grep` trong `storefront/src`, #75).
 
 **Test tự động bắt buộc: `storefront/src/lib/filter.test.ts` (v1.3, quyết định #41)**
 - [ ] `normalizeVi`: `ban an` khớp `Bàn ăn`.
@@ -800,6 +827,7 @@ Pha 1 đến 6 ship được khi Q2 chưa duyệt. Pha 7 là tùy chọn.
 - [ ] Dưới 768px: một `.cta-bar` duy nhất, `position: fixed`. Trong DOM không có nút Gọi hay Zalo thứ hai.
 - [ ] Từ 768px: `.cta-bar` là `static`, nằm dưới chọn biến thể.
 - [ ] **375px:** giá, dòng "Đang xem" và hai nút 44px nằm gọn. **Ghi chiều cao đo được** của `.cta-bar` vào báo cáo. Ngưỡng: ≤ 120px (#59).
+- [ ] Đổi biến thể ở 375px: `#price-current` và `.cta-price` cùng một giá; nhãn nút Zalo đổi thành "Hỏi khi có hàng" khi hết hàng và trở lại "Nhắn Zalo" khi còn hàng; `href` không đổi (#77). Hàng 1 luôn một dòng, giá dài bị cắt bằng ellipsis (#76).
 - [ ] Thanh CTA không che footer hay bảng thông số. `body.page-product` có `padding-bottom: var(--cta-h)`.
 - [ ] Toast không đè thanh CTA ở 375px (toast nằm trên thanh CTA, `bottom: calc(var(--cta-h) + 16px)`).
 - [ ] Safari iOS và Zalo in-app (Android và iOS): thanh CTA đúng vị trí nhờ `env(safe-area-inset-bottom)`.

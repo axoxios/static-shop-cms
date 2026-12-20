@@ -168,7 +168,7 @@ Quy định áp dụng khi triển khai:
 | 28px | H1 hero trên mobile; tên sản phẩm trên desktop |
 | 40px | H1 hero trên desktop |
 
-**Ánh xạ cỡ cũ sang thang (v1.4, #69):** `13px` → `14px` (`.chip`, `.sort-select`, `.breadcrumb`, `.variant-label`, `.variant-btn`, `.toast`); `15px` → `16px` (`.card-price`); `15px` → `14px` (`.price-original`, giá gạch là thông tin phụ). Không dùng 13px vì 14px là cỡ nhãn tối thiểu cho chữ tương tác.
+**Ánh xạ cỡ cũ sang thang (v1.4, #69):** `13px` → `14px` (`.chip`, `.sort-select`, `.breadcrumb`, `.variant-label`, `.variant-btn`, `.toast`); `15px` → `16px` (`.card-price`); `15px` → `14px` (`.price-original`, giá gạch là thông tin phụ); `12px` → `14px` (`.site-footer`, khớp mục 6.1 mục 7). Không dùng 13px vì 14px là cỡ nhãn tối thiểu cho chữ tương tác.
 
 - **Thang khoảng cách:** `--space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px`.
 - **Bo góc:** một giá trị `--radius: 8px` cho mọi control và thẻ (chip, nút, ô tìm kiếm, select, thẻ, toast). Không dùng pill.
@@ -633,7 +633,7 @@ Quyết định #1–#4 giữ từ bản nháp. Quyết định #5 trở đi đ�
 | #66 | (v1.4, điểm 12, thay #18) Ảnh hero giữ PNG gốc 1280×720, tên file `hero-living-room.png`. Bỏ bước nén JPEG. Trước khi duyệt, lưu bản gốc vào `docs/assets-src/` (không nằm trong `public/`) hoặc nhận lại từ chủ shop; không dùng thư mục Temp | Chuyển JPEG (v1.2) | Không có công cụ nén được chỉ định và không thêm dependency (A6). Nguồn phải nằm trong repo để không mất |
 | #67 | (v1.4, điểm 13) `body.page-product { --header-h: 0px; }`. Đặt trên `body`, nên ghi đè giá trị kế thừa từ `<html>` mà JS đặt, không cần đổi JS | Chỉ đặt `scroll-margin-top` ở trang chủ | Header trang chi tiết là static nên không có chiều cao cần bù |
 | #68 | (v1.4, điểm 14) `products: []`: ẩn `.filter-bar` và `#product-grid`, hiện `#empty-state` không có nút "Xóa bộ lọc" | Lưới rỗng không có thông báo | Trang không có sản phẩm cần thông báo rõ, không có điều khiển vô nghĩa |
-| #69 | (v1.4, điểm 17, 22) Thang cỡ: 13px → 14px (`.chip`, `.sort-select`, `.breadcrumb`, `.variant-label`, `.variant-btn`, `.toast`). 15px → 16px (`.card-price`). 15px → 14px (`.price-original`, giá gạch là thông tin phụ) | Giữ 13px và 15px ngoài thang | 14px là cỡ nhãn tối thiểu cho chữ tương tác. Thang 8 cỡ đầy đủ |
+| #69 | (v1.4, điểm 17, 22) Thang cỡ: 13px → 14px (`.chip`, `.sort-select`, `.breadcrumb`, `.variant-label`, `.variant-btn`, `.toast`). 15px → 16px (`.card-price`). 15px → 14px (`.price-original`, giá gạch là thông tin phụ). 12px → 14px (`.site-footer`, theo mục 6.1 mục 7) | Giữ 13px và 15px ngoài thang | 14px là cỡ nhãn tối thiểu cho chữ tương tác. Thang 8 cỡ đầy đủ |
 | #70 | (v1.4, điểm 18) Safe-area ngang áp cho `.header-inner`, `.site-footer`, `.cta-bar` (ngoài `.page-wrap`): `max(16px, env(safe-area-inset-left/right))` | Chỉ `.page-wrap` (v1.3) | Header, footer và thanh CTA cũng sát mép khi landscape trên thiết bị có tai thỏ |
 | #71 | (v1.4, điểm 19) Touch target 44px thêm `summary` và `select` của bộ lọc trên mobile | Giữ danh sách cũ | Đây là điều khiển chính trên mobile |
 | #72 | (v1.4, điểm 21) Ảnh og và hero chỉ dùng 1280×720 (16:9). Bỏ khuyến nghị 1200×630 | Cover-crop về 1200×630 | Không tạo ảnh mới, không thêm bước xử lý. Tỷ lệ 16:9 khác 1,91:1 được ghi nhận, kiểm bằng công cụ debug (A10) |

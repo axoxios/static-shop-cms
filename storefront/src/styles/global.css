@@ -514,7 +514,10 @@ html:not(.js) .header-search {
 
 .main-image {
   width: 100%;
+  height: auto;
   aspect-ratio: 1;
+  max-width: 440px;
+  margin-inline: auto;
   object-fit: cover;
   border-radius: var(--radius);
   border: 1px solid var(--border);

@@ -2,6 +2,7 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import ShareButton from '../../components/ShareButton.astro';
 import { formatVnd, getCatalog, PLACEHOLDER_IMAGE, type ComputedProduct } from '../../lib/catalog';
+import { siteConfig } from '../../site.config';
 
 export async function getStaticPaths() {
   const catalog = await getCatalog();
@@ -23,24 +24,27 @@ const initialVariant = product.variants.find((v) => v.status === 'active') ?? pr
 
 const initialPrice = initialVariant ? initialVariant.price : product.base_price;
 const initialOriginalPrice = initialVariant ? initialVariant.original_price : product.original_price;
-const initialOutOfStock =
-  product.status === 'out_of_stock' || (initialVariant ? initialVariant.status === 'out_of_stock' : false);
+const isOos = product.status === 'out_of_stock' || (initialVariant ? initialVariant.status === 'out_of_stock' : false);
 const initialDiscount =
-  !initialOutOfStock && initialOriginalPrice && initialOriginalPrice > initialPrice
+  !isOos && initialOriginalPrice && initialOriginalPrice > initialPrice
     ? Math.round(((initialOriginalPrice - initialPrice) / initialOriginalPrice) * 100)
     : 0;
 const initialImage = initialVariant?.image_url || gallery[0];
 const metaDescription = product.description
   ? product.description.replace(/\s+/g, ' ').trim().slice(0, 160)
   : `${product.name} - Giá từ ${formatVnd(product.displayMinPrice)}`;
+const ogImage = product.coverUrl === PLACEHOLDER_IMAGE ? siteConfig.defaultOgImage : product.coverUrl;
+const hasCta = Boolean(siteConfig.contact.hotlineTel || siteConfig.contact.zaloUrl);
+const hasVariants = product.variants.length > 0;
 ---
 
 <BaseLayout
   title={product.name}
   description={metaDescription}
-  ogImage={product.coverUrl}
+  ogImage={ogImage}
   ogType="product"
   canonicalPath={`/san-pham/${product.slug}/`}
+  pageClass="page-product"
 >
   <nav class="breadcrumb">
     <a href="/">Trang chủ</a>
@@ -65,6 +69,7 @@ const metaDescription = product.description
         height="840"
         fetchpriority="high"
         decoding="async"
+        onerror={"this.onerror=null;this.src='/placeholder-product.svg'"}
       />
       {gallery.length > 1 && (
         <div class="thumb-strip" id="thumb-strip">
@@ -74,6 +79,7 @@ const metaDescription = product.description
               class={`thumb-btn ${url === initialImage ? 'active' : ''}`}
               data-thumb-url={url}
               aria-label={`Ảnh ${idx + 1}`}
+              aria-pressed={url === initialImage ? 'true' : 'false'}
             >
               <img
                 src={url}
@@ -106,7 +112,7 @@ const metaDescription = product.description
         <span class="price-badge" id="price-badge" hidden={initialDiscount <= 0}>
           -{initialDiscount}%
         </span>
-        <span class="badge-oos" id="price-oos-badge" style="position:static" hidden={!initialOutOfStock}>
+        <span class="badge-oos" id="price-oos-badge" style="position:static" hidden={!isOos}>
           Hết hàng
         </span>
       </div>
@@ -122,10 +128,12 @@ const metaDescription = product.description
                   type="button"
                   class={`variant-btn ${isSelected ? 'active' : ''} ${v.status === 'out_of_stock' ? 'oos' : ''}`}
                   data-variant-id={v.id}
+                  data-variant-name={v.name}
                   data-price={v.price}
                   data-original-price={v.original_price ?? ''}
                   data-image-url={v.image_url ?? ''}
                   data-status={v.status}
+                  aria-pressed={isSelected ? 'true' : 'false'}
                 >
                   {v.name}
                   {v.status === 'out_of_stock' ? ' (Hết hàng)' : ''}
@@ -134,6 +142,39 @@ const metaDescription = product.description
             })}
           </div>
         </div>
+      )}
+
+      {hasCta && (
+        <nav class="cta-bar" aria-label="Liên hệ nhanh">
+          <div class="cta-row cta-row-1">
+            <span class="cta-price" id="cta-price">
+              {formatVnd(initialPrice)}
+            </span>
+            {hasVariants && (
+              <span class="cta-context" id="cta-context">
+                Đang xem: {initialVariant?.name} · {formatVnd(initialPrice)}
+              </span>
+            )}
+          </div>
+          <div class="cta-row cta-row-2">
+            {siteConfig.contact.hotlineTel && (
+              <a class="btn-primary" href={`tel:${siteConfig.contact.hotlineTel}`}>
+                Gọi điện
+              </a>
+            )}
+            {siteConfig.contact.zaloUrl && (
+              <a
+                class="btn-outline"
+                href={siteConfig.contact.zaloUrl}
+                data-cta-zalo
+                data-label-default="Nhắn Zalo"
+                data-label-oos="Hỏi khi có hàng"
+              >
+                {isOos ? 'Hỏi khi có hàng' : 'Nhắn Zalo'}
+              </a>
+            )}
+          </div>
+        </nav>
       )}
 
       <ShareButton title={product.name} />
@@ -165,8 +206,8 @@ const metaDescription = product.description
 
   <script>
     const detailCard = document.querySelector<HTMLElement>('.detail-card');
-    const defaultImage = detailCard?.dataset.defaultImage || '';
-    const productStatus = detailCard?.dataset.productStatus || 'active';
+    const defaultImage = detailCard?.dataset.defaultImage ?? '';
+    const productStatus = detailCard?.dataset.productStatus ?? 'active';
 
     const mainImg = document.getElementById('main-image') as HTMLImageElement | null;
     const thumbBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-thumb-url]'));
@@ -175,15 +216,27 @@ const metaDescription = product.description
     const priceOriginal = document.getElementById('price-original');
     const priceBadge = document.getElementById('price-badge');
     const priceOosBadge = document.getElementById('price-oos-badge');
+    const ctaPrice = document.getElementById('cta-price');
+    const ctaContext = document.getElementById('cta-context');
+    const ctaZalo = document.querySelector<HTMLAnchorElement>('[data-cta-zalo]');
+    const ctaBar = document.querySelector<HTMLElement>('.cta-bar');
 
     function formatVnd(amount: number): string {
       return `${Math.round(amount).toLocaleString('vi-VN')}₫`;
     }
 
-    function setMainImage(url: string) {
-      if (!mainImg || !url) return;
-      mainImg.src = url;
-      thumbBtns.forEach((b) => b.classList.toggle('active', b.dataset.thumbUrl === url));
+    function setMainImage(src: string): void {
+      if (!mainImg || !src) return;
+      mainImg.onerror = () => {
+        mainImg.onerror = null;
+        mainImg.src = '/placeholder-product.svg';
+      };
+      mainImg.src = src;
+      thumbBtns.forEach((t) => {
+        const on = t.dataset.thumbUrl === src;
+        t.classList.toggle('active', on);
+        t.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
     }
 
     thumbBtns.forEach((btn) => {
@@ -194,42 +247,51 @@ const metaDescription = product.description
 
     variantBtns.forEach((btn) => {
       btn.addEventListener('click', () => {
-        variantBtns.forEach((b) => b.classList.remove('active'));
+        variantBtns.forEach((b) => {
+          b.classList.remove('active');
+          b.setAttribute('aria-pressed', 'false');
+        });
         btn.classList.add('active');
+        btn.setAttribute('aria-pressed', 'true');
 
-        const price = Number(btn.dataset.price || '0');
-        const originalRaw = btn.dataset.originalPrice;
-        const original = originalRaw ? Number(originalRaw) : null;
+        const price = Number(btn.dataset.price ?? '0');
+        const original = btn.dataset.originalPrice ? Number(btn.dataset.originalPrice) : null;
+        const hasOriginal = original !== null && original > price && original > 0;
         const isOos = productStatus === 'out_of_stock' || btn.dataset.status === 'out_of_stock';
-        const discount =
-          !isOos && original && original > price && original > 0
-            ? Math.round(((original - price) / original) * 100)
-            : 0;
+        const discount = !isOos && hasOriginal ? Math.round(((original - price) / original) * 100) : 0;
 
         if (priceCurrent) priceCurrent.textContent = formatVnd(price);
         if (priceOriginal) {
-          if (original && original > price) {
-            priceOriginal.textContent = formatVnd(original);
-            priceOriginal.hidden = false;
-          } else {
-            priceOriginal.hidden = true;
-          }
+          priceOriginal.textContent = hasOriginal ? formatVnd(original) : '';
+          priceOriginal.hidden = !hasOriginal;
         }
         if (priceBadge) {
-          if (discount > 0) {
-            priceBadge.textContent = `-${discount}%`;
-            priceBadge.hidden = false;
-          } else {
-            priceBadge.hidden = true;
-          }
+          priceBadge.textContent = `-${discount}%`;
+          priceBadge.hidden = discount <= 0;
         }
-        if (priceOosBadge) {
-          priceOosBadge.hidden = !isOos;
+        if (priceOosBadge) priceOosBadge.hidden = !isOos;
+
+        if (ctaPrice) ctaPrice.textContent = formatVnd(price);
+        if (ctaContext) {
+          const name = btn.dataset.variantName ?? '';
+          ctaContext.textContent = name ? `Đang xem: ${name} · ${formatVnd(price)}` : '';
+          ctaContext.hidden = !name;
+        }
+        if (ctaZalo) {
+          ctaZalo.textContent = isOos ? (ctaZalo.dataset.labelOos ?? '') : (ctaZalo.dataset.labelDefault ?? '');
         }
 
-        // Revert to gallery[0] if newly selected variant has no dedicated image
         setMainImage(btn.dataset.imageUrl || defaultImage);
       });
     });
+
+    if (ctaBar) {
+      const bar = ctaBar;
+      const applyCtaHeight = (): void => {
+        document.documentElement.style.setProperty('--cta-h', `${bar.offsetHeight}px`);
+      };
+      new ResizeObserver(applyCtaHeight).observe(bar);
+      applyCtaHeight();
+    }
   </script>
 </BaseLayout>

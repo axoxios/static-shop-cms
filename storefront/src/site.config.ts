@@ -50,7 +50,7 @@ export const siteConfig: SiteConfig = {
   description: 'Xưởng Gỗ Sơn Hải', // meta description tạm bằng tên shop, chờ Q1 để thay bằng mô tả thật
   logo: '/favicon.svg',
   favicon: '/favicon.svg',
-  defaultOgImage: '/placeholder-product.svg', // P0: SVG. Đổi sang ảnh hero (chờ Q2) khi Q2 được duyệt (xem 5.4)
+  defaultOgImage: '/hero-living-room.png', // ảnh hero đã được duyệt (Q2), dùng làm og:image mặc định khi chia sẻ (xem 5.4)
   locale: 'vi_VN',
   announcement: '', // để trống thì ẩn Announcement Bar
   contact: {

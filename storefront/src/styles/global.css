@@ -1,12 +1,50 @@
+[hidden] {
+  display: none !important;
+}
+
 :root {
-  --brand: #ee4d2d;
-  --brand-dark: #d73211;
-  --bg: #f5f5f5;
+  --bg: #faf9f6;
   --surface: #ffffff;
-  --border: #e5e7eb;
-  --text: #111827;
-  --muted: #6b7280;
+  --secondary: #e9e3d8;
+  --border: #e5e1d9;
+  --primary: #292820;
+  --on-primary: #ffffff;
+  --text: #333333;
+  --accent: #a47b52;
+  --accent-text: #7a5634;
+  --muted: #858178;
+  --muted-text: #635f57;
+  --hero-overlay: rgba(41, 40, 32, 0.7);
   --radius: 8px;
+  --header-h: 0px;
+  --cta-h: 0px;
+  --font-serif: Georgia, 'Times New Roman', 'Noto Serif', serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+}
+
+[id] {
+  scroll-margin-top: var(--header-h);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.hero :focus-visible {
+  outline-color: var(--on-primary);
 }
 
 * {
@@ -15,7 +53,7 @@
 
 body {
   margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--font-sans);
   background: var(--bg);
   color: var(--text);
   line-height: 1.5;
@@ -30,15 +68,16 @@ a {
   position: sticky;
   top: 0;
   z-index: 30;
-  background: var(--brand);
-  color: #fff;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+  background: var(--surface);
+  color: var(--primary);
+  border-bottom: 1px solid var(--border);
+  box-shadow: 0 2px 6px rgba(41, 40, 32, 0.08);
 }
 
 .header-inner {
   max-width: 1200px;
   margin: 0 auto;
-  padding: 12px 16px;
+  padding: 12px max(16px, env(safe-area-inset-right)) 12px max(16px, env(safe-area-inset-left));
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -49,6 +88,7 @@ a {
   display: flex;
   align-items: center;
   gap: 8px;
+  font-family: var(--font-serif);
   font-weight: 700;
   font-size: 18px;
   white-space: nowrap;
@@ -75,9 +115,12 @@ a {
 
 .header-search input {
   width: 100%;
+  min-height: 36px;
   padding: 9px 14px;
-  border: none;
-  border-radius: 6px;
+  border: 1px solid var(--muted);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
   font: inherit;
   font-size: 14px;
 }
@@ -85,7 +128,7 @@ a {
 .page-wrap {
   max-width: 1200px;
   margin: 0 auto;
-  padding: 16px;
+  padding: 16px max(16px, env(safe-area-inset-right)) 16px max(16px, env(safe-area-inset-left));
 }
 
 .filter-bar {
@@ -108,29 +151,29 @@ a {
 }
 
 .chip {
-  border: 1px solid var(--border);
-  background: #fff;
+  border: 1px solid var(--muted);
+  background: var(--surface);
   color: var(--text);
   padding: 6px 12px;
-  border-radius: 999px;
+  border-radius: var(--radius);
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
   cursor: pointer;
 }
 
 .chip.active {
-  background: var(--brand);
-  border-color: var(--brand);
-  color: #fff;
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
 }
 
 .sort-select {
   padding: 7px 10px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
+  border: 1px solid var(--muted);
+  border-radius: var(--radius);
   font: inherit;
-  font-size: 13px;
-  background: #fff;
+  font-size: 14px;
+  background: var(--surface);
 }
 
 .product-grid {
@@ -166,13 +209,13 @@ a {
 
 .product-card:hover {
   transform: translateY(-2px);
-  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 8px 18px rgba(41, 40, 32, 0.08);
 }
 
 .card-media {
   position: relative;
   aspect-ratio: 1;
-  background: #f1f5f9;
+  background: var(--secondary);
   overflow: hidden;
 }
 
@@ -187,8 +230,8 @@ a {
   position: absolute;
   top: 8px;
   right: 8px;
-  background: #ffe97a;
-  color: #d73211;
+  background: var(--primary);
+  color: var(--on-primary);
   font-size: 12px;
   font-weight: 700;
   padding: 2px 6px;
@@ -199,9 +242,9 @@ a {
   position: absolute;
   bottom: 8px;
   left: 8px;
-  background: rgba(17, 24, 39, 0.8);
-  color: #fff;
-  font-size: 11px;
+  background: rgba(41, 40, 32, 0.88);
+  color: var(--on-primary);
+  font-size: 12px;
   font-weight: 600;
   padding: 2px 8px;
   border-radius: 4px;
@@ -218,7 +261,7 @@ a {
 .card-title {
   margin: 0;
   font-size: 14px;
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1.35;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -228,14 +271,15 @@ a {
 
 .card-price {
   margin-top: auto;
-  color: var(--brand);
-  font-weight: 700;
-  font-size: 15px;
+  color: var(--primary);
+  font-weight: 600;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
 }
 
 .empty-state {
   text-align: center;
-  color: var(--muted);
+  color: var(--muted-text);
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -243,13 +287,13 @@ a {
 }
 
 .breadcrumb {
-  font-size: 13px;
-  color: var(--muted);
+  font-size: 14px;
+  color: var(--muted-text);
   margin-bottom: 14px;
 }
 
 .breadcrumb a:hover {
-  color: var(--brand);
+  color: var(--accent-text);
 }
 
 .detail-card {
@@ -274,7 +318,7 @@ a {
   object-fit: cover;
   border-radius: var(--radius);
   border: 1px solid var(--border);
-  background: #f1f5f9;
+  background: var(--secondary);
 }
 
 .thumb-strip {
@@ -287,7 +331,7 @@ a {
 .thumb-btn {
   padding: 0;
   border: 2px solid transparent;
-  border-radius: 6px;
+  border-radius: var(--radius);
   overflow: hidden;
   cursor: pointer;
   background: none;
@@ -295,7 +339,7 @@ a {
 }
 
 .thumb-btn.active {
-  border-color: var(--brand);
+  border-color: var(--primary);
 }
 
 .thumb-btn img {
@@ -307,13 +351,14 @@ a {
 
 .detail-title {
   margin: 0 0 12px;
+  font-family: var(--font-serif);
   font-size: 22px;
   line-height: 1.3;
 }
 
 .price-box {
-  background: #fafafa;
-  border-radius: 6px;
+  background: var(--bg);
+  border-radius: var(--radius);
   padding: 14px;
   display: flex;
   align-items: baseline;
@@ -323,20 +368,20 @@ a {
 }
 
 .price-current {
-  color: var(--brand);
-  font-size: 26px;
-  font-weight: 700;
+  color: var(--primary);
+  font-size: 24px;
+  font-weight: 600;
 }
 
 .price-original {
-  color: var(--muted);
+  color: var(--muted-text);
   text-decoration: line-through;
-  font-size: 15px;
+  font-size: 14px;
 }
 
 .price-badge {
-  background: var(--brand);
-  color: #fff;
+  background: var(--primary);
+  color: var(--on-primary);
   font-size: 12px;
   font-weight: 700;
   padding: 2px 6px;
@@ -348,9 +393,9 @@ a {
 }
 
 .variant-label {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
-  color: var(--muted);
+  color: var(--muted-text);
   margin-bottom: 8px;
 }
 
@@ -361,43 +406,43 @@ a {
 }
 
 .variant-btn {
-  border: 1px solid var(--border);
-  background: #fff;
-  color: var(--text);
+  border: 1px solid var(--muted);
+  background: var(--surface);
+  color: var(--primary);
   padding: 8px 12px;
-  border-radius: 6px;
+  border-radius: var(--radius);
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
   cursor: pointer;
 }
 
 .variant-btn.active {
-  border-color: var(--brand);
-  color: var(--brand);
-  background: #fff5f3;
+  border-color: var(--primary);
+  color: var(--primary);
+  background: var(--secondary);
   font-weight: 600;
 }
 
 .variant-btn.oos {
-  opacity: 0.55;
+  color: var(--muted-text);
 }
 
 .share-btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  border: 1px solid var(--brand);
-  color: var(--brand);
-  background: #fff;
+  border: 1px solid var(--primary);
+  color: var(--primary);
+  background: var(--surface);
   padding: 9px 16px;
-  border-radius: 6px;
+  border-radius: var(--radius);
   font: inherit;
   font-weight: 600;
   cursor: pointer;
 }
 
 .share-btn:hover {
-  background: #fff5f3;
+  background: var(--secondary);
 }
 
 .section-card {
@@ -410,7 +455,11 @@ a {
 
 .section-card h2 {
   margin: 0 0 12px;
-  font-size: 16px;
+  font-family: var(--font-serif);
+  font-size: 22px;
+  display: inline-block;
+  padding-bottom: 6px;
+  border-bottom: 2px solid var(--accent);
 }
 
 .specs-table {
@@ -428,15 +477,16 @@ a {
 
 .specs-table th {
   width: 35%;
-  color: var(--muted);
+  color: var(--muted-text);
   font-weight: 500;
-  background: #fafafa;
+  background: var(--bg);
 }
 
 .description-text {
   white-space: pre-line;
   margin: 0;
-  font-size: 14px;
+  font-size: 16px;
+  line-height: 1.65;
 }
 
 .toast {
@@ -444,17 +494,24 @@ a {
   bottom: 20px;
   left: 50%;
   transform: translateX(-50%);
-  background: #111827;
-  color: #fff;
+  background: var(--primary);
+  color: var(--on-primary);
   padding: 10px 16px;
-  border-radius: 8px;
-  font-size: 13px;
+  border-radius: var(--radius);
+  font-size: 14px;
   z-index: 60;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.toast--visible {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .site-footer {
   text-align: center;
-  color: var(--muted);
-  font-size: 12px;
-  padding: 28px 16px;
+  color: var(--muted-text);
+  font-size: 14px;
+  padding: 28px max(16px, env(safe-area-inset-right)) 28px max(16px, env(safe-area-inset-left));
 }

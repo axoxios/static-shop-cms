@@ -10,6 +10,8 @@ interface Props {
   ogType?: 'website' | 'product';
   canonicalPath?: string;
   showSearch?: boolean;
+  pageClass?: string;
+  navLinks?: { href: string; label: string }[];
 }
 
 const {
@@ -19,6 +21,8 @@ const {
   ogType = 'website',
   canonicalPath = '/',
   showSearch = false,
+  pageClass,
+  navLinks = [],
 } = Astro.props;
 
 const rawSiteUrl = getSiteUrl();
@@ -38,8 +42,11 @@ const absoluteOgImage =
 <html lang="vi">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>{fullTitle}</title>
+    <script is:inline>
+      document.documentElement.classList.add('js');
+    </script>
     <meta name="description" content={description} />
     <link rel="icon" href={siteConfig.favicon} />
     <link rel="canonical" href={absoluteUrl} />
@@ -52,15 +59,25 @@ const absoluteOgImage =
     <meta property="og:description" content={description} />
     <meta property="og:url" content={absoluteUrl} />
     <meta property="og:image" content={absoluteOgImage} />
+    {ogImage === siteConfig.defaultOgImage && <meta property="og:image:width" content="1200" />}
+    {ogImage === siteConfig.defaultOgImage && <meta property="og:image:height" content="630" />}
     <meta name="twitter:card" content="summary_large_image" />
   </head>
-  <body>
+  <body class={pageClass}>
+    {siteConfig.announcement && <div class="announcement-bar">{siteConfig.announcement}</div>}
     <header class="site-header">
       <div class="header-inner">
         <a href="/" class="brand-link">
           <img src={siteConfig.logo} alt={siteConfig.name} class="brand-logo" />
           <span>{siteConfig.name}</span>
         </a>
+        {navLinks.length > 0 && (
+          <nav class="header-nav" aria-label="Điều hướng trang">
+            {navLinks.map((link) => (
+              <a href={link.href}>{link.label}</a>
+            ))}
+          </nav>
+        )}
         {showSearch && (
           <div class="header-search">
             <input id="search-input" type="search" placeholder="Tìm kiếm sản phẩm..." aria-label="Tìm kiếm sản phẩm" />
@@ -74,7 +91,30 @@ const absoluteOgImage =
     </main>
 
     <footer class="site-footer">
-      © {new Date().getFullYear()} {siteConfig.name}
+      <p class="footer-name">
+        © {new Date().getFullYear()} {siteConfig.name}
+      </p>
+      {siteConfig.contact.hotlineTel && (
+        <p>
+          <a href={`tel:${siteConfig.contact.hotlineTel}`}>{siteConfig.contact.hotlineDisplay}</a>
+        </p>
+      )}
+      {siteConfig.contact.zaloUrl && (
+        <p>
+          <a href={siteConfig.contact.zaloUrl}>Zalo</a>
+        </p>
+      )}
+      {siteConfig.contact.address && <p>{siteConfig.contact.address}</p>}
+      {siteConfig.contact.hours && <p>{siteConfig.contact.hours}</p>}
     </footer>
   </body>
 </html>
+
+<script>
+  const header = document.querySelector<HTMLElement>('.site-header');
+  if (header) {
+    const apply = () => document.documentElement.style.setProperty('--header-h', `${header.offsetHeight}px`);
+    new ResizeObserver(apply).observe(header);
+    apply();
+  }
+</script>

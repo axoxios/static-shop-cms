@@ -10,7 +10,7 @@ const { title } = Astro.props;
   <button type="button" class="share-btn" data-share-btn data-share-title={title}>
     Chia sẻ sản phẩm
   </button>
-  <div class="toast" data-share-toast hidden>
+  <div class="toast" data-share-toast role="status" aria-live="polite">
     Đã sao chép liên kết
   </div>
 </div>
@@ -18,8 +18,12 @@ const { title } = Astro.props;
 <script>
   async function copyLink(url: string): Promise<boolean> {
     if (navigator.clipboard && window.isSecureContext) {
-      await navigator.clipboard.writeText(url);
-      return true;
+      try {
+        await navigator.clipboard.writeText(url);
+        return true;
+      } catch {
+        // Clipboard bị từ chối (ví dụ trong webview): rơi xuống cách dự phòng.
+      }
     }
     const input = document.createElement('textarea');
     input.value = url;
@@ -40,10 +44,10 @@ const { title } = Astro.props;
     function showToast(message: string) {
       if (!toast) return;
       toast.textContent = message;
-      toast.hidden = false;
+      toast.classList.add('toast--visible');
       if (toastTimer) window.clearTimeout(toastTimer);
       toastTimer = window.setTimeout(() => {
-        toast.hidden = true;
+        toast.classList.remove('toast--visible');
       }, 2500);
     }
 

@@ -65,7 +65,7 @@ export const siteConfig: SiteConfig = {
     title: '', // để trống và image rỗng thì không render hero. H1 trang chủ là siteConfig.name (#56). Chủ shop cung cấp (Q1)
     subtitle: '', // để trống thì ẩn
     ctaLabel: '', // để trống thì ẩn nút CTA của hero
-    image: '', // P0 mặc định rỗng. Điền ảnh hero (chờ Q2) sau khi Q2 được duyệt (xem 5.2)
+    image: '/hero-living-room.png', // Q2 đã được chủ sản phẩm duyệt. Bản gốc: docs/assets-src/hero-living-room.png
     imageAlt: 'Phòng khách với sofa nhung, lò sưởi đá cẩm thạch và cửa sổ khung gỗ',
   },
   livingSpaces: [], // rỗng thì ẩn section và link nav #khong-gian (P0, xem 5.3)

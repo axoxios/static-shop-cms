@@ -3,7 +3,8 @@
 **Spec:** `docs/superpowers/specs/2026-12-20-wood-furniture-redesign-design.md` (v1.5). Spec là nguồn quyết định. Plan này chỉ nêu cách làm, không đổi quyết định nào trong spec mục 8.1.
 **Nhánh:** `feat/wood-furniture-redesign` (HEAD `5d27f00`)
 **Căn cứ:** `origin/main` = `0398961` = merge-base của nhánh (đo 20/12/2026).
-**Trạng thái:** Plan, chưa thực thi. Chưa có builder check độc lập (spec 8.4).
+**Phiên bản:** v1.1 (sửa theo review độc lập của v1.0, commit `b8fc0b5`; đối chiếu ở mục 9).
+**Trạng thái:** Chưa thực thi. Spec v1.5 vẫn Chờ duyệt (spec 8.4), chưa có builder check độc lập.
 
 ---
 
@@ -18,9 +19,11 @@
 
 ## 2. Điều kiện tiên quyết
 
-### 2.0 Điều kiện duyệt spec
+### 2.0 Điều kiện bắt đầu
 
-Spec đang ở trạng thái **Chờ duyệt** (spec mục 8.4). Plan này được viết trước khi chủ shop duyệt. **Không bắt đầu pha 1** cho đến khi chủ sản phẩm xác nhận spec v1.5, trừ các bước đọc và chạy gate baseline. Spec 8.4 cũng khuyến nghị một builder check độc lập trước khi triển khai. Plan không tự coi đó là đã làm.
+- Pha 1 bắt đầu khi plan v1.1 được reviewer đánh giá lại là OK. Không chờ Q1 đến Q5 (spec mục 10). Q1 đến Q5 chỉ chặn go-live, không chặn pha 1 đến 6.
+- Spec v1.5 vẫn ở trạng thái **Chờ duyệt** (spec 8.4). Plan không coi spec là đã duyệt. Chủ sản phẩm xác nhận spec và các mục ở mục 3a trước khi merge vào `main` (mục 8).
+- Pha 7 chỉ làm khi Q2 được duyệt (spec 8.5).
 
 ### 2.1 Nhánh và cây làm việc
 
@@ -42,11 +45,11 @@ npm ci                       # root
 
 Node 22 (`.nvmrc` = `22`, root `package.json` `engines.node` `>=22`).
 
-### 2.3 Baseline (đo 20/12/2026, trước mọi thay đổi)
+### 2.3 Baseline (đo lại 20/12/2026 cho plan v1.1, trước mọi thay đổi)
 
 | Gate | Lệnh | Kết quả đo |
 |---|---|---|
-| Lint | `npm run lint` (root) | exit 0 |
+| Lint | `npm run lint` (root) | exit 0, không báo lỗi |
 | Format | `npm run format:check` (root) | exit 0 |
 | Astro check | `npm run check` (`storefront/`) | exit 0, 0 errors, 0 warnings, 1 hint: `ShareButton.astro:30` (`document.execCommand` deprecated) |
 | Test | `npm test` (`storefront/`) | 3 file, 19 test đều pass |
@@ -54,9 +57,9 @@ Node 22 (`.nvmrc` = `22`, root `package.json` `engines.node` `>=22`).
 Quy tắc cổng chung cho mọi pha:
 - Bốn lệnh trên đều exit 0.
 - Số test không giảm so với pha trước. Pha 3 thêm test mới.
-- Số hint không tăng. Hint `execCommand` là có sẵn và không thuộc phạm vi gỡ, nên vẫn được giữ.
+- Số hint không tăng. Hint `execCommand` có sẵn, không thuộc phạm vi gỡ, vẫn được giữ.
 
-Ghi chú: memory cũ của repo có nhắc một lỗi lint cần sửa. Trên nhánh hiện tại `npm run lint` không báo lỗi nào, nên plan không có bước sửa lint.
+Ghi chú: memory cũ của repo ghi có một lỗi lint thật cần sửa. Đo lại trên nhánh này: `npm run lint` exit 0 và không báo lỗi. Plan không giả định lỗi đó tồn tại và không có bước sửa lint. Nếu lint báo lỗi khi thực thi, dừng và ghi lại.
 
 ### 2.4 Biến môi trường
 
@@ -76,13 +79,15 @@ cd D:/static-shop-cms
 bash scripts/integration.sh
 ```
 
-Script này (đã kiểm `scripts/integration.sh:1-127`):
+Script này (đã kiểm `scripts/integration.sh:1-126`):
 - Backup `worker/wrangler.toml`, `worker/.dev.vars`, `storefront/.env` (`scripts/lib/integration-files.sh`), ghi đè tạm, và khôi phục khi thoát.
 - Chạy `wrangler dev` cổng `8787`.
 - Build không có `BUILD_API_KEY` và kỳ vọng build thất bại (fail-closed, `integration.sh:97-107`).
 - Build `empty`, rồi `node scripts/ci-assert.mjs empty storefront/dist` (`integration.sh:109-113`).
 - Seed D1 local, build `seeded`, rồi `node scripts/ci-assert.mjs seeded storefront/dist` (`integration.sh:115-121`).
 - Chạy `npm run restore:drill` trong `worker/` (`integration.sh:123-125`).
+
+Vai trò trong cổng: mục 4, cổng pha 4 (chạy local là tùy chọn, CI là cổng chuẩn).
 
 Điều kiện trước khi chạy:
 - Không có `wrangler dev` nào đang giữ cổng `8787`.
@@ -92,29 +97,102 @@ Sau khi script kết thúc, `storefront/dist/` là bản `seeded`. Kiểm: `grep
 
 Trên Windows, nếu script bị ngắt giữa chừng, kiểm `git status`. Nếu còn `*.integration-bak` hoặc `wrangler.toml` lạ, khôi phục bằng cách đối chiếu với `git` trước khi làm tiếp.
 
-### 2.6 Stub catalog cho trạng thái rỗng (ngoài repo, không commit)
+### 2.6 Stub catalog cho các trạng thái kiểm tay (ngoài repo, không commit)
 
-Dùng để kiểm `empty` và "danh mục rỗng" thủ công, khi không muốn seed D1. Tạo file `D:/scratch/catalog-stub.mjs`, ngoài repo:
+Dùng để kiểm trạng thái rỗng và giá theo bucket mà không cần seed D1. File nằm ngoài repo, đường dẫn `D:/scratch/catalog-stub.mjs`. Nội dung đầy đủ (đã chạy thử cả bốn mode, trả JSON đúng, và trả `401` khi sai key):
 
-- Lắng nghe `127.0.0.1:8790`.
-- Với `GET /api/build/catalog`: nếu header `x-api-key` khác `stub-key`, trả `401`. Nếu đúng, trả JSON theo `STUB_MODE`:
-  - `STUB_MODE=empty`: `{"version":1,"generated_at":"2026-12-20T00:00:00.000Z","categories":[],"products":[]}`
-  - `STUB_MODE=no-products`: `categories` là `[{"id":"cat-trong","name":"Danh mục trống","slug":"danh-muc-trong","sort_order":0}]` và `products` là `[]`. Kiểm `#empty-catalog` và không có `.filter-bar` (spec #68).
-  - `STUB_MODE=sparse-category`: `categories` là `[{"id":"cat-a","name":"Có hàng","slug":"co-hang","sort_order":0},{"id":"cat-b","name":"Chưa có hàng","slug":"chua-co-hang","sort_order":1}]`. `products` có một sản phẩm thuộc `cat-a` (`category_id: "cat-a"`), không có sản phẩm nào thuộc `cat-b`. Kiểm chip "Chưa có hàng" bị ẩn (spec #49).
-- Build với `WORKER_API_URL=http://127.0.0.1:8790 BUILD_API_KEY=stub-key SITE_URL=https://shop.example.test npm run build` trong `storefront/`.
-- Xem kết quả bằng `npx astro preview` trong `storefront/` (cổng 4321).
+```js
+// Stub API ngoài repo, chỉ để kiểm trạng thái build. Không commit.
+// Chạy: STUB_MODE=<mode> node D:/scratch/catalog-stub.mjs
+import http from 'node:http';
 
-### 2.7 Dữ liệu seed để kiểm thủ công
+const MODE = process.env.STUB_MODE ?? 'empty';
+const PORT = 8790;
+const KEY = 'stub-key';
+const GEN = '2026-12-20T00:00:00.000Z';
 
-Lấy từ `worker/test/fixtures/seed.sql`:
+const cat = (id, name, slug, sort_order) => ({ id, name, slug, sort_order });
+const prod = (id, slug, name, category_id, price, sort_order) => ({
+  id, slug, name, category_id,
+  base_price: price, original_price: null, description: '',
+  status: 'active', sort_order, updated_at: GEN,
+  images: [], specs: [], variants: [],
+});
 
-| Sản phẩm | Slug | Danh mục | Giá hiển thị (`displayMinPrice`) | Ghi chú |
-|---|---|---|---|---|
-| Áo thun cotton | `ao-thun` | Áo (`ao`) | 140.000 (biến thể Xanh - L) | Giá gạch 200.000, giảm 30%, có biến thể |
-| Mũ lưỡi trai | `mu-luoi-trai` | Phụ kiện (`phu-kien`) | 90.000 | `effectiveOutOfStock` = true (đã kiểm bằng `ci-assert.mjs:101`) |
-| Sản phẩm ẩn | `san-pham-an` | (không có) | — | `hidden`, không xuất hiện |
+const MODES = {
+  empty: { categories: [], products: [] },
+  'no-products': {
+    categories: [cat('cat-trong', 'Danh mục trống', 'danh-muc-trong', 0)],
+    products: [],
+  },
+  'sparse-category': {
+    categories: [cat('cat-a', 'Có hàng', 'co-hang', 0), cat('cat-b', 'Chưa có hàng', 'chua-co-hang', 1)],
+    products: [prod('p-a', 'san-pham-a', 'Sản phẩm A', 'cat-a', 150000, 0)],
+  },
+  'price-spread': {
+    categories: [cat('cat-a', 'Có hàng', 'co-hang', 0)],
+    products: [
+      prod('p-5tr', 'gia-5-trieu', 'Bàn 5 triệu', 'cat-a', 5000000, 0),
+      prod('p-12tr', 'gia-12-trieu', 'Bàn 12 triệu', 'cat-a', 12000000, 1),
+      prod('p-25tr', 'gia-25-trieu', 'Bàn 25 triệu', 'cat-a', 25000000, 2),
+    ],
+  },
+};
 
-Bộ lọc giá: 140.000 thuộc `3to10`, 90.000 thuộc `lt3`.
+http
+  .createServer((req, res) => {
+    if (req.url !== '/api/build/catalog') {
+      res.writeHead(404).end();
+      return;
+    }
+    if (req.headers['x-api-key'] !== KEY) {
+      res.writeHead(401).end();
+      return;
+    }
+    const body = MODES[MODE];
+    if (!body) {
+      res.writeHead(500).end(`unknown STUB_MODE=${MODE}`);
+      return;
+    }
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ version: 1, generated_at: GEN, ...body }));
+  })
+  .listen(PORT, '127.0.0.1', () => console.log(`stub mode=${MODE} port=${PORT}`));
+```
+
+Cách dùng:
+1. Chạy `STUB_MODE=<mode> node D:/scratch/catalog-stub.mjs`. Cổng `8790`.
+2. Kiểm nhanh: `curl -s -H "x-api-key: stub-key" http://127.0.0.1:8790/api/build/catalog` trả JSON. Không có header hoặc sai key trả `401`.
+3. Build trong `storefront/`: `WORKER_API_URL=http://127.0.0.1:8790 BUILD_API_KEY=stub-key SITE_URL=https://shop.example.test npm run build`. Xem bằng `npx astro preview`.
+
+| `STUB_MODE` | Dữ liệu | Dùng để kiểm |
+|---|---|---|
+| `empty` | 0 danh mục, 0 sản phẩm | Trang rỗng: `#empty-state` hiện thông báo, không có nút (spec #68) |
+| `no-products` | 1 danh mục, 0 sản phẩm | Giống `empty`, có một danh mục không có sản phẩm |
+| `sparse-category` | 2 danh mục, 1 sản phẩm thuộc `Có hàng` | Chip `Chưa có hàng` không được render (spec #49) |
+| `price-spread` | 1 danh mục, 3 sản phẩm: 5.000.000, 12.000.000, 25.000.000 | Chọn lần lượt `3–10 triệu`, `10–20 triệu`, `Từ 20 triệu` (mục 2.7) |
+
+Mode `empty` cũng là trạng thái mà `ci-assert.mjs empty` kiểm. Các mode khác không dùng cho `ci-assert.mjs`.
+
+### 2.7 Dữ liệu kiểm tay
+
+Dữ liệu seed (`worker/test/fixtures/seed.sql`, đã kiểm dòng 10–11 và 23–25):
+
+| Sản phẩm | Slug | Danh mục | `displayMinPrice` | Bucket giá | Nguồn |
+|---|---|---|---|---|---|
+| Áo thun cotton | `ao-thun` | Áo (`ao`) | 140.000 (biến thể `Xanh - L` còn hàng) | `lt3` | `seed.sql:10`, biến thể `seed.sql:23–24` |
+| Mũ lưỡi trai | `mu-luoi-trai` | Phụ kiện (`phu-kien`) | 90.000 (biến thể `Đen` hết hàng) | `lt3`, `effectiveOutOfStock = true` | `seed.sql:11`, `seed.sql:25`, `ci-assert.mjs:101` |
+| Sản phẩm ẩn | `san-pham-an` | (không có) | — | — | `hidden`, không xuất hiện |
+
+Hai sản phẩm seed đều thuộc `lt3`. Không kiểm được `3to10`, `10to20`, `gte20` bằng seed. Dùng mode `price-spread` của stub (mục 2.6):
+
+| Sản phẩm (stub) | Giá | Bucket |
+|---|---|---|
+| Bàn 5 triệu | 5.000.000 | `3to10` |
+| Bàn 12 triệu | 12.000.000 | `10to20` |
+| Bàn 25 triệu | 25.000.000 | `gte20` |
+
+Đã kiểm bằng quy tắc `[min, max)` ở mục 4 pha 3: mỗi giá nằm đúng một bucket trong bảng trên.
 
 ### 2.8 Đối chiếu `origin/main` trước merge
 
@@ -136,31 +214,46 @@ Các điểm dưới đây spec chưa quyết định đủ để thực thi. Đ
 | # | Vấn đề | Quyết định | Lý do |
 |---|---|---|---|
 | D1 | Link neo nằm ở header, nhưng header ở `BaseLayout` dùng chung | `BaseLayout` nhận prop `navLinks: { href: string; label: string }[]`, mặc định `[]`. `index.astro` truyền các link theo điều kiện spec 5.2 | Không tạo header riêng cho trang chủ |
-| D2 | Spec không ghi nhãn link nav | `Không gian sống` (`#khong-gian`), `Sản phẩm` (`#san-pham`), `Câu chuyện` (`#cau-chuyen`) | Nhãn mô tả, không phải slogan |
+| D2 | Nhãn nav lấy từ tiêu đề đã có trong spec | `Không gian sống` (spec 6.1 mục 4), `Sản phẩm` (plan đặt, spec không có tiêu đề), `brandStory.title` (mặc định `Triết lý thiết kế`, spec 5.1) cho `#cau-chuyen`. Mục chỉ hiện khi có nội dung (spec 5.2). Thứ tự: Không gian sống, Sản phẩm, Triết lý thiết kế | Không tự viết nhãn (spec #53). Mặc định chờ xác nhận (mục 3a) |
 | D3 | Trạng thái chip có cả `aria-pressed` lẫn class `.active` | `aria-pressed` là nguồn duy nhất. CSS chọn `.chip[aria-pressed='true']`. Pha 1 giữ thêm `.chip.active` để trang còn hoạt động đến pha 5, pha 5 bỏ `.active` | Một nguồn trạng thái |
 | D4 | Giá trị select không khớp kiểu trong `filter.ts` | `#price-select` có value là `PriceBucket` (`all`, `lt3`, `3to10`, `10to20`, `gte20`). `#sort-select` có value là `SortKey` (`default`, `price_asc`, `price_desc`). Thay `newest` ở `index.astro:23` | Không có bảng ánh xạ thứ hai |
 | D5 | Spec không ghi nhãn "Đang lọc" và nút xóa | Chip có `data-category-name`, thẻ Không gian sống có `data-space-title`. Nhãn `Đang lọc: {tên}`. Nút `Xóa` có `aria-label="Xóa nhãn lọc"` | Đủ dữ liệu để hiển thị nhãn mà không tra API |
 | D6 | Toast cần `role="status"` luôn có trong DOM | Toast có `role="status" aria-live="polite"`, nội dung ban đầu rỗng để không bị đọc khi tải trang. Bỏ `hidden` tại `ShareButton.astro:13` | Spec 6.2, #45, #57 |
-| D7 | Markup hero nằm ở pha 5 hay pha 7 | Markup hero có điều kiện và CSS hero, `.btn-*` đều nằm ở pha 5, cùng lúc với markup. Pha 7 chỉ điền config và asset | Spec 6.1 mục 3 mô tả hero là phần của trang chủ. P0 để trống nên hero không render (#56). `.btn-*` được pha 6 dùng lại nên pha 5 phải có sẵn |
+| D7 | Spec mâu thuẫn: spec 6.4 đặt hero trong `index.astro`, spec 8.5 chỉ nêu hero ở pha 7 | Chọn: markup và CSS hero (có điều kiện) làm ở pha 5 cùng `index.astro`, theo spec 6.4. Pha 7 chỉ thêm ảnh và cấu hình (`hero.image`, `defaultOgImage`). Spec 8.5 pha 5 được hiểu là gồm hero | Pha 5 có sẵn markup hero để pha 7 chỉ là dữ liệu. Mâu thuẫn ghi ở R15 và R16 |
 | D8 | Spec không gán pha cho `#khong-gian`, `#cau-chuyen`, cam kết, tagline | Đặt ở `index.astro` pha 5. Tagline hiển thị ngay dưới H1 trong `#san-pham`. Thứ tự: hero, `#khong-gian`, `#san-pham`, `#cau-chuyen`, cam kết, footer | Spec 6.1 mục 4, 5, 6 |
 | D9 | Announcement, footer, `pageClass`, script cờ `js`, `--header-h` | Pha 4, vì cùng sửa `BaseLayout.astro` (spec 6.4) | Sửa một file một lần |
-| D10 | Spec mục 6.1 mục 5 ghi "ẩn" khi `products: []` | Khi `products.length === 0`, pha 5 không render `.filter-bar` và `#product-grid`, render `#empty-catalog` ("Chưa có sản phẩm để hiển thị.", không có nút). `#empty-state` (có nút "Xóa bộ lọc") chỉ dùng khi lọc ra 0 sản phẩm | Render có điều kiện đạt kết quả như "ẩn" mà không cần JS. **Lệch id so với spec** (spec 6.1 mục 5 và #68 dùng `#empty-state`; plan tách `#empty-catalog` để không lẫn nút "Xóa bộ lọc"). Hành vi quan sát được giống spec. Nếu cần đúng id, gộp hai thẻ (xem R15) |
+| D10 | Danh mục không có sản phẩm (spec 6.1 mục 5, #68) | Dùng đúng một `#empty-state`, như spec. Khi `products.length === 0`: `#empty-state` không `hidden`, nội dung "Chưa có sản phẩm để hiển thị.", không có nút. Khi có sản phẩm: `#empty-state` `hidden` mặc định, nội dung "Không tìm thấy sản phẩm phù hợp." kèm nút `#reset-filters` "Xóa bộ lọc". Script không chạy khi không có sản phẩm, nên không ghi đè nội dung | Không tạo id thứ hai. Nút chỉ được render khi có sản phẩm |
 | D11 | Catalog lỗi phía client (spec #48) | Script ẩn `.filter-bar` và `#khong-gian` bằng thuộc tính `hidden`. Cần `[hidden]` ở pha 1 để có hiệu lực | Spec 6.1 mục 5, #48 |
 | D12 | Bo góc: spec nói "mọi control và thẻ" | `--radius` cho chip, nút, ô tìm kiếm, select, thẻ, toast, `.price-box`, `.thumb-btn`, `.share-btn`, `.variant-btn`. Badge (`.badge-discount`, `.badge-oos`, `.price-badge`) giữ 4px | Badge không phải control hay thẻ |
 | D13 | Shadow và nền badge hết hàng | Dùng `rgba(41,40,32,...)` trực tiếp, đúng spec 4.3. Không thêm token | Spec #38 không cho token ngoài bảng 4.1 |
 | D14 | Spec nói "đường kẻ 2px dưới H2" nhưng không có CSS | `.section-card h2 { display: inline-block; padding-bottom: 6px; border-bottom: 2px solid var(--accent); }` | Đường kẻ bám theo độ rộng chữ |
 | D15 | Font serif áp cho đâu | `--font-serif` áp cho `.brand-link`, `.detail-title`, `.section-card h2`, `.hero-title` | Spec 4.4 nói "tiêu đề" và không liệt kê |
 | D16 | Thẻ Không gian sống có trường `image` tùy chọn | Trường `image` có trong type nhưng P0 không render, vì không có dữ liệu và không có kích thước khai báo (CLS) | YAGNI |
-| D17 | Chiều cao header ở 375px khi có thêm hàng nav | Không đổi thiết kế. Đo và ghi chiều cao. Nếu `--header-h` lớn hơn 140px ở 375px, dừng và hỏi chủ sản phẩm trước khi tiếp tục | Spec 4.2 ước 100px, chưa tính hàng nav. Xem mục 5, R6 |
+| D17 | Chiều cao header ở 375px | Không đặt ngưỡng cứng. Header sticky theo spec #40. Ước tính 152px ở 375px: padding 12 + 12, hàng logo 28, hàng nav 44 (`min-height`), hàng ô tìm kiếm 36, hai khoảng cách 10. Đây là ước tính, phải đo (R6). Ngưỡng 140px trong v1.0 không có căn cứ và đã bỏ | Đảo #40 là đổi ràng buộc, cần chủ sản phẩm (mục 3a) |
 | D18 | Thanh CTA dùng font bao nhiêu | Giá trong `.cta-price` là 16px, weight 600, `--primary`. Dòng "Đang xem" 14px, `--muted-text`. Cả hai `nowrap` và ellipsis (spec #76) | Spec không nêu cỡ. Cỡ này làm chiều cao thanh CTA ≤ 120px (#59) |
 | D19 | Nút "Xóa bộ lọc" trong empty state | Class `btn-outline` | Nút phụ, không phải CTA chính |
 | D20 | Cùng một class cho hai select | Cả `#price-select` và `#sort-select` dùng class `.sort-select` (giữ class hiện có, không đổi tên) | Ít thay đổi nhất |
 | D21 | Thẻ Không gian sống là nút hay link | `<button type="button">`, vì bấm đặt bộ lọc và cuộn, không điều hướng | Đúng ngữ nghĩa |
 | D22 | og:image của trang chi tiết | `ogImage={product.coverUrl === PLACEHOLDER_IMAGE ? siteConfig.defaultOgImage : product.coverUrl}` (spec 5.4) | Spec #29 |
 | D23 | Link trong footer | `tel:` cho hotline. Zalo là link thường, không `target="_blank"` | Spec không nêu, giữ đơn giản |
-| D24 | H1 trang chủ khi hero render | Hero render thì H1 nằm trong `.hero`, nội dung là `hero.title` nếu có, nếu không là `siteConfig.name`. Hero không render thì H1 là `siteConfig.name` đầu `#san-pham`. Luôn đúng một H1 | Spec 6.1 mục 3 và #56 |
-| D25 | Spec #48 ẩn `.filter-bar` và `#khong-gian` khi catalog lỗi, nhưng ô tìm kiếm ở header vẫn hiện và không làm gì | **Mở rộng so với spec:** khi catalog lỗi, script ẩn thêm `.header-search`. Đây là điều khiển chết, cùng nguyên tắc #65. Chủ sản phẩm cần xác nhận (xem mục 5, R8) | Tránh điều khiển chết |
+| D24 | H1 trang chủ | Hero render: H1 nằm trong `.hero`, nội dung là `hero.title`, nếu rỗng là `siteConfig.name`. Hero không render: H1 hiển thị, nội dung `siteConfig.name`, cỡ 28px, đặt đầu `#san-pham` (spec 6.1 mục 3, dòng 346). Luôn đúng một H1 | Khớp spec. Không dùng `sr-only` |
+| D25 | Catalog lỗi (spec #48) | Khi `/catalog.json` lỗi, script ẩn `.filter-bar`, `#khong-gian` và `.header-search`. `.header-search` là phần mở rộng so với spec #48 (ô tìm kiếm không làm gì nếu không có catalog). Wording #48 trong spec cần sửa khi chủ sản phẩm xác nhận (R16) | Không có điều khiển chết (cùng nguyên tắc #65) |
 | D26 | Spec 4.2 mục 3 ghi `*`, `body`, `[id] { scroll-margin-top }` | Chỉ áp `[id] { scroll-margin-top: var(--header-h); }`. `body` và `*` không phải đích neo | Đích neo luôn là phần tử có `id` |
+| D27 | Thanh CTA đặt trong cột thông tin | Đặt ngay sau khối chọn biến thể, trước `ShareButton`. Từ 768px là `position: static` trong cột (spec 6.2, dòng 484). Dưới 768px là `position: fixed`. `.detail-card` không có `transform`, `filter` hay `contain` (`global.css:255–263`), nên `fixed` vẫn bám viewport | Khớp spec 6.2. Lý do v1.0 ("grid làm mất fixed") là sai và đã bỏ |
+| D28 | Script không có `return` cấp module | `<script>` của Astro là module. `return` cấp module là lỗi TS1108 (đã kiểm bằng tsc strict, `D:/scratch/tscheck/a_toplevel_return.ts`). Logic của trang chủ nằm trong `init()`, gọi `init()` một lần, các điều kiện dùng `if` lồng. Spec 6.1 mục 5 và spec dòng 383 có `return` cấp module, plan không copy nguyên văn | Tránh lỗi cú pháp (điểm 1 của điều phối) |
+| D29 | Tagline | Render có điều kiện: `siteConfig.tagline` có giá trị thì hiện ngay dưới H1 trong `#san-pham`, ẩn khi rỗng (spec 5.2). P0 để trống nên không hiện | Thiếu trong v1.0, đã thêm ở bước 5.5 |
+
+### 3a. Quyết định mặc định đang chờ chủ sản phẩm xác nhận
+
+Các mục dưới đây được thực thi theo mặc định trong plan. Không chặn pha 1 đến 6. Chủ sản phẩm có thể đổi trước khi merge.
+
+| # | Mặc định trong plan | Lý do | Nếu chủ sản phẩm đổi |
+|---|---|---|---|
+| D2 | Nhãn nav: `Không gian sống`, `Sản phẩm`, `Triết lý thiết kế` (lấy từ `brandStory.title`) | Lấy từ tiêu đề đã có trong spec, không tự viết | Đổi `navLinks` trong `index.astro` (bước 5.4) |
+| D17 | Header **sticky** trên mobile, giữ theo spec #40 | Spec #40 đã loại phương án không sticky dưới 768px. Đảo #40 là đổi ràng buộc (spec 8.1) | Điều phối đề xuất mặc định không sticky. Plan không áp dụng vì đảo #40. Nếu chủ sản phẩm đổi, phải sửa spec #40 trước, rồi sửa `.site-header` và `--header-h` trong `global.css` |
+| D24 | H1 hiện 28px khi không có hero | Khớp spec 6.1 mục 3 (dòng 346) | Đổi cỡ `.page-title` (bước 5.2) |
+| D25 | Ẩn `.header-search` khi catalog lỗi | Điều khiển chết nếu không ẩn. Đây là phần mở rộng so với spec #48 | Bỏ dòng ẩn `.header-search` trong `catch` (bước 5.6) và giữ spec #48 nguyên |
+| #73 (spec) | Giữ `mode: 'space'` và thẻ Không gian sống trong P0 | Mặc định v1.5 của spec | Hoãn sang P1: bỏ `livingSpaces` khỏi pha 5, giữ `filter.test.ts` |
 
 ---
 
@@ -313,7 +406,7 @@ Kết quả các lệnh `grep` ở bước 1.5 chỉ được có: hex trong kh�
 
 **File:** `storefront/src/site.config.ts` (thay toàn bộ nội dung).
 
-**Bước 2.1.** Thay toàn bộ file bằng khối code ở spec mục 5.1 (từ `export interface LivingSpaceConfig` đến hết `siteConfig`, spec dòng 199–277). Copy nguyên văn, không sửa giá trị. Giá trị đã đúng với thông tin kinh doanh (spec mục 1): `name: 'Xưởng Gỗ Sơn Hải'`, `hotlineDisplay: '0386 407 120'`, `hotlineTel: '+84386407120'`, `zaloUrl: 'https://zalo.me/0386407120'`. Các trường marketing để trống (`tagline`, `hero.title`, `hero.subtitle`, `hero.eyebrow`, `hero.ctaLabel`, `brandStory.body`, `announcement`, `address`, `hours`). `hero.image` để `''` (P0).
+**Bước 2.1.** Thay toàn bộ file bằng khối code ở spec mục 5.1 (từ `export interface LivingSpaceConfig` đến hết `siteConfig`, spec dòng 200–276). Copy nguyên văn, không sửa giá trị. Giá trị đã đúng với thông tin kinh doanh (spec mục 1): `name: 'Xưởng Gỗ Sơn Hải'`, `hotlineDisplay: '0386 407 120'`, `hotlineTel: '+84386407120'`, `zaloUrl: 'https://zalo.me/0386407120'`. Các trường marketing để trống (`tagline`, `hero.title`, `hero.subtitle`, `hero.eyebrow`, `hero.ctaLabel`, `brandStory.body`, `announcement`, `address`, `hours`). `hero.image` để `''` (P0).
 
 **Bước 2.2.** Kiểm chứng:
 
@@ -338,6 +431,45 @@ Ghi chú: `BaseLayout.astro` đọc `siteConfig.description`, `name`, `favicon`,
 **File mới:** `storefront/src/lib/filter.ts`, `storefront/src/lib/filter.test.ts`.
 
 **Quy trình TDD (bắt buộc theo thứ tự):**
+
+**Khung `storefront/src/lib/filter.test.ts` (bước 3.1 tạo file đúng khung này, rồi thêm một `it()` cho mỗi dòng của bảng ca bên dưới, đặt trong đúng `describe`). Khung này đã kiểm bằng `tsc --strict` với stub của `vitest` và `filter.ts`:**
+
+```ts
+import { describe, expect, it } from 'vitest';
+import { filterAndSort, normalizeVi, priceInBucket, type FilterItem, type FilterState } from './filter';
+
+function item(overrides: Partial<FilterItem> & { id: string; name: string }): FilterItem {
+  return {
+    category_id: null,
+    displayMinPrice: 0,
+    sort_order: 0,
+    updated_at: '2026-12-19T00:00:00.000Z',
+    ...overrides,
+  };
+}
+
+const ALL: FilterState = { query: '', filter: { mode: 'all' }, price: 'all', sort: 'default' };
+
+describe('normalizeVi', () => {
+  it('bỏ dấu và đổi Đ hoa thành d', () => {
+    expect(normalizeVi('Đèn bàn')).toBe('den ban');
+  });
+});
+
+describe('priceInBucket', () => {
+  it('nửa mở [min, max): 10 triệu thuộc 10–20, không thuộc 3–10', () => {
+    expect(priceInBucket(10_000_000, '10to20')).toBe(true);
+    expect(priceInBucket(10_000_000, '3to10')).toBe(false);
+  });
+});
+
+describe('filterAndSort', () => {
+  it('query zzzzz trả rỗng', () => {
+    const items = [item({ id: 'a', name: 'Bàn ăn' })];
+    expect(filterAndSort(items, { ...ALL, query: 'zzzzz' })).toEqual([]);
+  });
+});
+```
 
 **Bước 3.1 (đỏ, test trước).** Tạo `storefront/src/lib/filter.test.ts` với toàn bộ ca ở bảng dưới. File import từ `'./filter'`. Chưa tạo `filter.ts`. Chạy:
 
@@ -598,6 +730,16 @@ body.page-product {
 }
 ```
 
+**Bước 4.11b (global.css, cờ `js`, spec 6.1 mục 5 và #65).** Thêm rule sau. Khi không có JS, chip và select không hiện, nên không có điều khiển chết. Lưới SSR vẫn đầy đủ.
+
+```css
+html:not(.js) .filter-bar {
+  display: none;
+}
+```
+
+Rule này phụ thuộc `.filter-bar` (định nghĩa ở pha 1) và class `js` do bước 4.2 thêm. Đặt ở pha 4 để cờ `js` và rule đi cùng nhau.
+
 **Bước 4.12 (kiểm chứng).**
 
 ```bash
@@ -619,34 +761,55 @@ Sau khi chạy `integration.sh` ở cổng pha 4 (mục 2.5), kiểm `storefront
 
 **Cổng pha 4:**
 - Cổng chung (`npm run lint`, `npm run format:check`, `npm run check`, `npm test`).
-- `bash scripts/integration.sh` exit 0, gồm `ci-assert.mjs empty` và `ci-assert.mjs seeded`. Đây là cổng bắt buộc theo spec #78. Kết quả chưa biết trên Windows, xem R11.
-- Khuyến nghị: chạy hai test shell và node trong CI job `integration` (`bash scripts/tests/integration-files.test.sh`, `node --test scripts/tests/release-utils.test.mjs`) để khớp CI. Hai lệnh này không đổi với pha này nhưng CI chạy chúng.
+- Cổng tích hợp, hai cách, theo thứ tự:
+  1. Local: `bash scripts/integration.sh` trên Git Bash. Script build `empty` rồi `seeded` và gọi `ci-assert.mjs` cho từng build (`scripts/integration.sh:109–121`). Script ghi đè `worker/wrangler.toml`, `worker/.dev.vars`, `storefront/.env` và khôi phục khi thoát. Nếu chạy được và exit 0, cổng đạt.
+  2. CI: job `integration` trong `.github/workflows/ci.yml:54–72`. Đây là cổng chuẩn. Chỉ chạy được sau khi chủ sản phẩm cho phép push. Plan này không push.
+- Nếu local không chạy được trên Windows (R11), pha 4 được đánh dấu **chờ CI**. Pha 5 và 6 có thể làm trên nhánh local, nhưng không merge khi integration chưa xanh trên CI.
+- Ghi kết quả: lệnh, exit code, và dòng `ci-assert OK: empty` và `ci-assert OK: seeded`.
 
+---
 
-### Pha 5: `index.astro` (trang chủ, lọc)
+### Pha 5: `index.astro` (trang chủ, lọc, hero có điều kiện)
 
 **File:**
 - `storefront/src/pages/index.astro` (thay toàn bộ)
-- `storefront/src/styles/global.css` (rule bộ lọc, lưới, hero, nút)
+- `storefront/src/styles/global.css` (rule bộ lọc, lưới, hero, nút, tagline)
 
-Nguồn đối chiếu: `index.astro` hiện có 134 dòng. Dòng 10–27 là thanh lọc hiện tại (chip và select 3 option `newest`, `price_asc`, `price_desc`). Dòng 39–133 là script. Script được thay bằng lời gọi `lib/filter.ts` (spec 6.1 mục 5, #41).
+Nguồn đối chiếu: `index.astro` hiện 134 dòng. Thanh lọc ở dòng 10–27, script ở dòng 39–133. Logic lọc chuyển sang `lib/filter.ts` (spec 6.1 mục 5, #41). Markup hero nằm ở pha này (D7).
 
-**Bước 5.1 (CSS, chip và bộ lọc).** Thêm hoặc thay các rule sau. Selector cũ được giữ tên:
-- `.chips` (dòng gốc 104–108): `flex-wrap: nowrap; overflow-x: auto; padding: 4px;` (spec #25, mục 6.1 mục 5). Bỏ `flex-wrap: wrap`.
-- `.chip`: thêm `flex: 0 0 auto; white-space: nowrap;` (D3 đã đổi màu ở pha 1).
-- `.chip[aria-pressed='true']`: `background: var(--primary); border-color: var(--primary); color: var(--on-primary);`. Giữ `.chip.active` từ pha 1 cho đến khi xóa ở bước 5.5.
-- `.filter-bar`: `align-items: center`. Với `.filter-details` và `.sort-select` xem dưới.
-- `.filter-details > summary`: `min-height: 44px; display: flex; align-items: center; cursor: pointer; font-size: 14px;`.
-- `.sort-select` (dùng cho cả `#price-select` và `#sort-select`, D20): thêm `min-height: 44px;` trên mobile (spec #71).
-- `.filter-label`: `font-size: 14px; color: var(--muted-text); display: flex; gap: 8px; align-items: center;`.
-- `.filter-label button`: `min-height: 44px; min-width: 44px; background: none; border: 1px solid var(--muted); border-radius: var(--radius); cursor: pointer;` (ô xóa nhãn lọc).
-- Media query `@media (min-width: 768px)`:
-  - `.filter-details { display: contents; }`
-  - `.filter-details > summary { display: none; }`
-  - `.sort-select { min-height: 0; }` (chỉ bỏ ràng buộc ở desktop nếu cần, không bắt buộc).
-- Lưới (dòng gốc 136–153): base giữ `repeat(2, minmax(0, 1fr))`, `gap: 10px`. `@media (min-width: 768px)` đổi `repeat(3, ...)`, `gap: 14px`. `@media (min-width: 1024px)` đổi `repeat(4, ...)`. Spec #26 (3 cột từ 768px, 4 cột từ 1024px).
+**Bước 5.1 (CSS, chip, bộ lọc, lưới).** Thêm hoặc thay:
+- `.chips` (dòng gốc `global.css:104–108`): `flex-wrap: nowrap; overflow-x: auto; padding: 4px;` (spec #25). Bỏ `flex-wrap: wrap`.
+- `.chip`: thêm `flex: 0 0 auto; white-space: nowrap;`.
+- `.chip[aria-pressed='true']`: `background: var(--primary); border-color: var(--primary); color: var(--on-primary);`. Class `.chip.active` (pha 1) bị xóa ở bước 5.7.
+- `.filter-details > summary`: `display: flex; align-items: center; cursor: pointer; font-size: 14px;`.
+- `.sort-select` (dùng cho `#price-select` và `#sort-select`, D20): giữ như pha 1.
+- `.filter-label`: `display: flex; gap: 8px; align-items: center; font-size: 14px; color: var(--muted-text);`.
+- `.filter-label button`: `min-height: 44px; min-width: 44px; background: none; border: 1px solid var(--muted); border-radius: var(--radius); cursor: pointer;`.
+- Dưới 768px, các điều khiển sau có `min-height: 44px` (spec #71: chip, nút biến thể, CTA, `summary` và `select` của bộ lọc):
+  ```css
+  @media (max-width: 767px) {
+    .chip,
+    .sort-select,
+    .filter-details > summary {
+      min-height: 44px;
+    }
+  }
+  ```
+  `.variant-btn` được xử lý ở bước 6.10b.
+- Từ 768px, `<details>` của bộ lọc không tạo hộp riêng và `summary` ẩn (spec 6.1 mục 5):
+  ```css
+  @media (min-width: 768px) {
+    .filter-details {
+      display: contents;
+    }
+    .filter-details > summary {
+      display: none;
+    }
+  }
+  ```
+- Lưới (dòng gốc `global.css:136–153`): base giữ `repeat(2, minmax(0, 1fr))`, `gap: 10px`. `@media (min-width: 768px)` đổi thành `repeat(3, minmax(0, 1fr))`, `gap: 14px`. `@media (min-width: 1024px)` đổi thành `repeat(4, minmax(0, 1fr))`. Khớp spec #26.
 
-**Bước 5.2 (CSS, hero và nút).** Thêm vào `global.css` (spec 6.1 mục 3, 6.3, #58, #60):
+**Bước 5.2 (CSS, hero, tiêu đề, nút).** Thêm vào `global.css`. Thứ tự trong `.btn-*` là bắt buộc: `font: inherit;` đứng trước `font-weight: 600;`. Mẫu đúng là `.share-btn` (`global.css:394–395`).
 
 ```css
 .hero {
@@ -661,7 +824,9 @@ Nguồn đối chiếu: `index.astro` hiện có 134 dòng. Dòng 10–27 là th
 }
 
 @media (min-width: 768px) {
-  .hero { aspect-ratio: 16 / 9; }
+  .hero {
+    aspect-ratio: 16 / 9;
+  }
 }
 
 .hero-img {
@@ -678,15 +843,11 @@ Nguồn đối chiếu: `index.astro` hiện có 134 dòng. Dòng 10–27 là th
   background: var(--hero-overlay);
 }
 
-.hero--plain {
-  color: var(--primary);
-}
-
 .hero-content {
   position: relative;
+  max-width: 720px;
   padding: var(--space-4) max(16px, env(safe-area-inset-right)) var(--space-4) max(16px, env(safe-area-inset-left));
   color: var(--on-primary);
-  max-width: 720px;
 }
 
 .hero--plain .hero-content {
@@ -708,7 +869,8 @@ Nguồn đối chiếu: `index.astro` hiện có 134 dòng. Dòng 10–27 là th
   background: var(--accent);
 }
 
-.hero-title {
+.hero-title,
+.page-title {
   font-family: var(--font-serif);
   font-size: 28px;
   line-height: 1.25;
@@ -716,12 +878,18 @@ Nguồn đối chiếu: `index.astro` hiện có 134 dòng. Dòng 10–27 là th
 }
 
 @media (min-width: 768px) {
-  .hero-title { font-size: 40px; }
+  .hero-title {
+    font-size: 40px;
+  }
 }
 
 .hero-subtitle {
   margin: 0 0 var(--space-4);
-  line-height: 1.5;
+}
+
+.tagline {
+  margin: 0 0 var(--space-4);
+  color: var(--muted-text);
 }
 
 .btn-primary,
@@ -732,10 +900,10 @@ Nguồn đối chiếu: `index.astro` hiện có 134 dòng. Dòng 10–27 là th
   justify-content: center;
   min-height: 44px;
   padding: 10px 16px;
-  border-radius: var(--radius);
+  font: inherit;
   font-weight: 600;
   text-decoration: none;
-  font: inherit;
+  border-radius: var(--radius);
   cursor: pointer;
 }
 
@@ -758,9 +926,9 @@ Nguồn đối chiếu: `index.astro` hiện có 134 dòng. Dòng 10–27 là th
 }
 ```
 
-Ghi chú: `.hero-content` và `.hero--plain` theo spec 5.2 (nền `--secondary`, chữ `--primary`, không overlay khi không có ảnh). `font: inherit` đặt sau `font-weight` để không bị ghi đè, và `font-size` lấy từ nội dung.
+Ghi chú: `.hero--plain` không có `<img>` và không có lớp phủ. Nền lấy từ `.hero` (`--secondary`). Nút trên hero dùng `class="btn-primary--inverse"` một mình, vì selector nhóm đã gồm các thuộc tính chung.
 
-**Bước 5.3 (CSS, chỗ khác).** Thêm `.space-card` (thẻ Không gian sống, D21 là `<button>`):
+**Bước 5.3 (CSS, thẻ Không gian sống).**
 
 ```css
 .space-grid {
@@ -771,19 +939,21 @@ Ghi chú: `.hero-content` và `.hero--plain` theo spec 5.2 (nền `--secondary`,
 }
 
 @media (min-width: 768px) {
-  .space-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .space-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .space-card {
   text-align: left;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  min-height: 44px;
   padding: var(--space-4);
   font: inherit;
   color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
   cursor: pointer;
-  min-height: 44px;
 }
 
 .space-card h3 {
@@ -797,100 +967,387 @@ Ghi chú: `.hero-content` và `.hero--plain` theo spec 5.2 (nền `--secondary`,
   font-size: 14px;
   color: var(--muted-text);
 }
-
 ```
 
-**Bước 5.4 (index.astro, frontmatter).** Thay toàn bộ phần frontmatter (dòng 1–7):
+**Bước 5.4 (index.astro, frontmatter).** Thay toàn bộ frontmatter (dòng 1–7 cũ). Mapping `categorySlugs` dùng `flatMap` và kiểm id trước khi dùng. Không có `Map.get` không kiểm (đã kiểm `tsc --strict`: `Map.get` trả `undefined` gây TS2532 và TS2345 nếu không kiểm, `tsconfig` của repo là `astro/tsconfigs/strict`).
 
-- Import `siteConfig` từ `'../site.config'`, và `getCatalog` như cũ.
-- Tính `spaces` lúc build theo spec 5.3:
-  1. Tạo map `slugToId` từ `catalog.categories` (`slug` → `id`).
-  2. Đếm sản phẩm theo `category_id`: `countById`.
-  3. Với mỗi `space` trong `siteConfig.livingSpaces`: `categoryIds = space.categorySlugs.map(slug => slugToId.get(slug))`. Nếu slug không có trong map, `console.warn('[livingSpaces] slug không tồn tại: ' + slug)` và bỏ slug. Giữ `categoryIds` có `countById.get(id) > 0`. Nếu rỗng, bỏ cả thẻ.
-  4. Kết quả là mảng `{ id, title, subtitle, categoryIds }`.
-- `visibleCategories = catalog.categories.filter(c => countById.get(c.id) > 0)` (spec #49).
-- `hasProducts = catalog.products.length > 0`.
-- `heroTitle = siteConfig.hero.title`, `heroImage = siteConfig.hero.image`, `hasHero = Boolean(heroTitle || heroImage)`.
-- `h1Text = heroTitle || siteConfig.name` (chỉ dùng khi hero render; D24).
-- `navLinks` theo D1 và spec 6.1 mục 2: luôn có `{ href: '#san-pham', label: 'Sản phẩm' }`; thêm `{ href: '#khong-gian', label: 'Không gian sống' }` khi `spaces.length > 0` (đặt trước); thêm `{ href: '#cau-chuyen', label: 'Câu chuyện' }` khi `siteConfig.brandStory.body !== ''`. Thứ tự: Không gian sống, Sản phẩm, Câu chuyện.
+```astro
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import ProductCard from '../components/ProductCard.astro';
+import { getCatalog } from '../lib/catalog';
+import { siteConfig } from '../site.config';
 
-**Bước 5.5 (index.astro, markup).** Thay toàn bộ phần body (dòng 9–37) bằng cấu trúc sau, theo thứ tự:
+const catalog = await getCatalog();
+const hasProducts = catalog.products.length > 0;
+
+const slugToId = new Map(catalog.categories.map((c) => [c.slug, c.id] as const));
+const countById = new Map<string, number>();
+for (const p of catalog.products) {
+  if (p.category_id) countById.set(p.category_id, (countById.get(p.category_id) ?? 0) + 1);
+}
+
+// Spec 5.3: slug không tồn tại bị bỏ kèm console.warn lúc build. Thẻ rỗng bị ẩn.
+const spaces = siteConfig.livingSpaces
+  .map((space) => ({
+    id: space.id,
+    title: space.title,
+    subtitle: space.subtitle,
+    categoryIds: space.categorySlugs.flatMap((slug) => {
+      const id = slugToId.get(slug);
+      if (id === undefined) {
+        console.warn(`[livingSpaces] slug không tồn tại: ${slug}`);
+        return [];
+      }
+      return (countById.get(id) ?? 0) > 0 ? [id] : [];
+    }),
+  }))
+  .filter((s) => s.categoryIds.length > 0);
+
+// Spec #49: chỉ hiện danh mục có ít nhất một sản phẩm.
+const visibleCategories = catalog.categories.filter((c) => (countById.get(c.id) ?? 0) > 0);
+
+const hasHero = Boolean(siteConfig.hero.title || siteConfig.hero.image);
+const heroImage = siteConfig.hero.image;
+// Spec #56: H1 là hero.title, nếu rỗng là siteConfig.name. Luôn đúng một H1.
+const heroTitle = siteConfig.hero.title || siteConfig.name;
+
+// D2: nav chỉ hiện mục có nội dung (spec 5.2).
+const navLinks = [
+  ...(spaces.length > 0 ? [{ href: '#khong-gian', label: 'Không gian sống' }] : []),
+  { href: '#san-pham', label: 'Sản phẩm' },
+  ...(siteConfig.brandStory.body ? [{ href: '#cau-chuyen', label: siteConfig.brandStory.title }] : []),
+];
+---
+```
+
+**Bước 5.5 (index.astro, markup).** Thay toàn bộ phần body (dòng 9–37 cũ). Thứ tự, từ trên xuống:
 
 1. `<BaseLayout showSearch={true} canonicalPath="/" navLinks={navLinks}>`.
-2. Nếu `hasHero`: `<section class={`hero ${heroImage ? '' : 'hero--plain'}`} aria-labelledby="hero-title">` gồm:
-   - `<img class="hero-img" src={heroImage} alt={siteConfig.hero.imageAlt} width="1280" height="720" fetchpriority="high" decoding="async" />` khi `heroImage` có giá trị. **Không** có `loading`.
-   - `<div class="hero-overlay" aria-hidden="true"></div>` khi `heroImage` có giá trị.
-   - `<div class="hero-content">`, trong có: `eyebrow` (nếu có), `<h1 id="hero-title" class="hero-title">{h1Text}</h1>`, `subtitle` (nếu có), nút `<a class="btn-primary btn-primary--inverse" href="#san-pham">{ctaLabel}</a>` khi `ctaLabel` có giá trị.
-   - Lưu ý: `hero.imageAlt` là chuỗi có sẵn trong config, không sửa.
-3. Nếu `!hasHero`: `<h1 class="sr-only">{siteConfig.name}</h1>` đặt đầu `#san-pham` (D24). Chỉ thêm `.sr-only` nếu cần giữ đúng một H1. Thêm rule `.sr-only` vào CSS (`position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;`). Lý do: không hiện tiêu đề thừa khi chưa có hero, nhưng vẫn có đúng một H1 (#56).
-4. Nếu `spaces.length > 0`: `<section id="khong-gian" class="section-card" aria-labelledby="khong-gian-title">` với `<h2 id="khong-gian-title">Không gian sống</h2>` và `<div class="space-grid">`. Mỗi thẻ: `<button type="button" class="space-card" data-space-id={s.id} data-space-title={s.title} data-category-ids={s.categoryIds.join(' ')}><h3>{s.title}</h3><p>{s.subtitle}</p></button>`.
-5. `<section id="san-pham" aria-label="Sản phẩm">`:
-   - Nếu `hasProducts`: `<div class="filter-bar" id="filter-bar">` gồm:
-     - `<div class="chips" id="category-chips" role="group" aria-label="Danh mục">`. Chip đầu: `<button type="button" class="chip active" data-category="" aria-pressed="true">Tất cả</button>` (giữ `.active` đến khi xóa ở bước 5.7). Mỗi `visibleCategories`: `<button type="button" class="chip" data-category={c.id} data-category-name={c.name} aria-pressed="false">{c.name}</button>`.
-     - `<details class="filter-details" id="filter-details">` với `<summary>Lọc và sắp xếp <span id="filter-count"></span></summary>`, gồm `<select id="price-select" class="sort-select" aria-label="Lọc theo giá">` với các `<option>`: `value="all"` Tất cả, `lt3` Dưới 3 triệu, `3to10` 3–10 triệu, `10to20` 10–20 triệu, `gte20` Từ 20 triệu. Và `<select id="sort-select" class="sort-select" aria-label="Sắp xếp sản phẩm">` với `value="default"` Mặc định, `price_asc` Giá thấp → cao, `price_desc` Giá cao → thấp.
-     - `<div class="filter-label" id="filter-label" hidden>` gồm `<span id="filter-label-text"></span>` và `<button type="button" id="filter-label-clear" aria-label="Xóa nhãn lọc">×</button>`. Ký tự `×` là nội dung nút, không phải icon lib (không thêm dependency).
-   - `<div class="product-grid" id="product-grid">` với `products.map(...)` `<ProductCard product={product} />` (giữ như cũ). Nếu `!hasProducts`, thêm `hidden` vào thẻ.
-   - `<div class="empty-state" id="empty-state" hidden>` nội dung "Không tìm thấy sản phẩm phù hợp." và `<button type="button" class="btn-outline" id="reset-filters">Xóa bộ lọc</button>`. Mặc định `hidden`, script bật (D10, #68).
-   - `<div class="empty-state" id="empty-catalog" hidden={hasProducts}>` nội dung "Chưa có sản phẩm để hiển thị." **Không** có nút (#68, D10). Lưu ý: dùng `hidden` đúng với cờ `hasProducts`.
-   - Ghi chú: thuộc tính `hidden={hasProducts}` và `hidden` mặc định phải khớp cờ. Kiểm bằng `dist` ở bước 5.9.
-6. Nếu `siteConfig.brandStory.body`: `<section id="cau-chuyen" class="section-card">` với `<h2>{siteConfig.brandStory.title}</h2><p class="description-text">{siteConfig.brandStory.body}</p>`.
-7. Nếu `siteConfig.commitments.length > 0`: `<section class="section-card">` `<h2>Cam kết dịch vụ</h2>` và `<ul>` với mỗi phần tử `<li><strong>{title}</strong> {description}</li>`.
-8. Đóng `</section>` của `#san-pham`.
+2. Hero, khi `hasHero`. Nếu có `heroImage`, render `<img>` tuyệt đối với `fetchpriority="high"`, không có `loading`, và lớp phủ `aria-hidden`. Nếu không có `heroImage`, class `hero--plain`. Nội dung: eyebrow, `<h1 id="hero-title" class="hero-title">`, subtitle, nút CTA, mỗi phần chỉ render khi có giá trị.
+3. `#khong-gian`, khi `spaces.length > 0`: `<h2>Không gian sống</h2>` và các `<button class="space-card">`.
+4. `<section id="san-pham">`:
+   - Khi `!hasHero`: `<h1 id="hero-title" class="page-title">` với `heroTitle` (D24).
+   - Tagline, khi `siteConfig.tagline` có giá trị (D29).
+   - Thanh lọc `.filter-bar` chỉ render khi `hasProducts`. Trong đó `<details class="filter-details" id="filter-details" open>`: có thuộc tính `open` để không có JS vẫn thấy bộ lọc trên desktop. Script đồng bộ `open` theo màn hình (bước 5.6, spec #27, #42).
+   - `.product-grid`: `data-has-products` và `hidden={!hasProducts}` (D10).
+   - `#empty-state`: `hidden={hasProducts}`. Khi có sản phẩm, nội dung "Không tìm thấy sản phẩm phù hợp." và nút `#reset-filters`. Khi không có sản phẩm, "Chưa có sản phẩm để hiển thị.", không có nút (D10).
+5. `#cau-chuyen`, khi `siteConfig.brandStory.body` có giá trị.
+6. "Cam kết dịch vụ", khi `siteConfig.commitments.length > 0`.
 
-**Bước 5.6 (index.astro, script).** Thay toàn bộ `<script>` (dòng 39–133). Tạo logic như sau:
+```astro
+<BaseLayout showSearch={true} canonicalPath="/" navLinks={navLinks}>
+  {hasHero && (
+    <section class={`hero${heroImage ? '' : ' hero--plain'}`} aria-labelledby="hero-title">
+      {heroImage && (
+        <>
+          <img class="hero-img" src={heroImage} alt={siteConfig.hero.imageAlt} width="1280" height="720" fetchpriority="high" decoding="async" />
+          <div class="hero-overlay" aria-hidden="true"></div>
+        </>
+      )}
+      <div class="hero-content">
+        {siteConfig.hero.eyebrow && <p class="hero-eyebrow">{siteConfig.hero.eyebrow}</p>}
+        <h1 id="hero-title" class="hero-title">{heroTitle}</h1>
+        {siteConfig.hero.subtitle && <p class="hero-subtitle">{siteConfig.hero.subtitle}</p>}
+        {siteConfig.hero.ctaLabel && (
+          <a class="btn-primary--inverse" href="#san-pham">{siteConfig.hero.ctaLabel}</a>
+        )}
+      </div>
+    </section>
+  )}
+
+  {spaces.length > 0 && (
+    <section id="khong-gian" class="section-card" aria-labelledby="khong-gian-title">
+      <h2 id="khong-gian-title">Không gian sống</h2>
+      <div class="space-grid">
+        {spaces.map((s) => (
+          <button type="button" class="space-card" data-space-id={s.id} data-space-title={s.title} data-category-ids={s.categoryIds.join(' ')}>
+            <h3>{s.title}</h3>
+            <p>{s.subtitle}</p>
+          </button>
+        ))}
+      </div>
+    </section>
+  )}
+
+  <section id="san-pham" aria-label="Sản phẩm">
+    {!hasHero && <h1 id="hero-title" class="page-title">{heroTitle}</h1>}
+    {siteConfig.tagline && <p class="tagline">{siteConfig.tagline}</p>}
+
+    {hasProducts && (
+      <div class="filter-bar" id="filter-bar">
+        <div class="chips" id="category-chips" role="group" aria-label="Danh mục">
+          <button type="button" class="chip" data-category="" aria-pressed="true">Tất cả</button>
+          {visibleCategories.map((c) => (
+            <button type="button" class="chip" data-category={c.id} data-category-name={c.name} aria-pressed="false">{c.name}</button>
+          ))}
+        </div>
+        <details class="filter-details" id="filter-details" open>
+          <summary>Lọc và sắp xếp <span id="filter-count"></span></summary>
+          <select id="price-select" class="sort-select" aria-label="Lọc theo giá">
+            <option value="all">Tất cả</option>
+            <option value="lt3">Dưới 3 triệu</option>
+            <option value="3to10">3–10 triệu</option>
+            <option value="10to20">10–20 triệu</option>
+            <option value="gte20">Từ 20 triệu</option>
+          </select>
+          <select id="sort-select" class="sort-select" aria-label="Sắp xếp sản phẩm">
+            <option value="default">Mặc định</option>
+            <option value="price_asc">Giá thấp → cao</option>
+            <option value="price_desc">Giá cao → thấp</option>
+          </select>
+        </details>
+        <div class="filter-label" id="filter-label" hidden>
+          <span id="filter-label-text"></span>
+          <button type="button" id="filter-label-clear" aria-label="Xóa nhãn lọc">×</button>
+        </div>
+      </div>
+    )}
+
+    <div class="product-grid" id="product-grid" data-has-products={hasProducts ? 'true' : 'false'} hidden={!hasProducts}>
+      {catalog.products.map((product) => (
+        <ProductCard product={product} />
+      ))}
+    </div>
+
+    <div class="empty-state" id="empty-state" hidden={hasProducts}>
+      {hasProducts ? (
+        <>
+          Không tìm thấy sản phẩm phù hợp.
+          <button type="button" class="btn-outline" id="reset-filters">Xóa bộ lọc</button>
+        </>
+      ) : (
+        'Chưa có sản phẩm để hiển thị.'
+      )}
+    </div>
+  </section>
+
+  {siteConfig.brandStory.body && (
+    <section id="cau-chuyen" class="section-card" aria-labelledby="cau-chuyen-title">
+      <h2 id="cau-chuyen-title">{siteConfig.brandStory.title}</h2>
+      <p class="description-text">{siteConfig.brandStory.body}</p>
+    </section>
+  )}
+
+  {siteConfig.commitments.length > 0 && (
+    <section class="section-card" aria-labelledby="cam-ket-title">
+      <h2 id="cam-ket-title">Cam kết dịch vụ</h2>
+      <ul>
+        {siteConfig.commitments.map((c) => (
+          <li><strong>{c.title}</strong> {c.description}</li>
+        ))}
+      </ul>
+    </section>
+  )}
+</BaseLayout>
+```
+
+**Bước 5.6 (index.astro, script).** Thay toàn bộ `<script>` (dòng 39–133 cũ) bằng khối dưới đây. Khối này đã được kiểm `tsc --strict` cùng một stub của `filter.ts` có chữ ký đúng mục 4 pha 3 (`D:/scratch/tscheck/script.ts`), không có `return` cấp module, và mọi `Map.get` đều được kiểm. Logic gom trong `init()`, gọi đúng một lần. Import đường dẫn `../lib/filter` vì file nằm ở `src/pages/`.
 
 ```ts
 import { filterAndSort, type ActiveFilter, type FilterItem, type PriceBucket, type SortKey } from '../lib/filter';
+function init(): void {
+  const grid = document.getElementById('product-grid');
+  const emptyState = document.getElementById('empty-state');
+  const filterBar = document.getElementById('filter-bar');
+  const spacesSection = document.getElementById('khong-gian');
+  const searchInput = document.getElementById('search-input') as HTMLInputElement | null;
+  const priceSelect = document.getElementById('price-select') as HTMLSelectElement | null;
+  const sortSelect = document.getElementById('sort-select') as HTMLSelectElement | null;
+  const chipButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('#category-chips .chip'));
+  const spaceButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('.space-card'));
+  const filterDetails = document.getElementById('filter-details') as HTMLDetailsElement | null;
+  const filterCount = document.getElementById('filter-count');
+  const filterLabel = document.getElementById('filter-label');
+  const filterLabelText = document.getElementById('filter-label-text');
+  const filterLabelClear = document.getElementById('filter-label-clear');
+  const resetBtn = document.getElementById('reset-filters');
+  const hasProducts = grid?.dataset.hasProducts === 'true';
 
-let filter: ActiveFilter = { mode: 'all' };
-let price: PriceBucket = 'all';
-let sort: SortKey = 'default';
-let items: FilterItem[] = [];
-let catalogLoaded = false;
-const cardMap = new Map<string, HTMLElement>();
+  if (grid && emptyState && hasProducts) {
+    let filter: ActiveFilter = { mode: 'all' };
+    let filterName = '';
+    let price: PriceBucket = 'all';
+    let sort: SortKey = 'default';
+    let items: FilterItem[] = [];
+    let catalogLoaded = false;
+    const cardMap = new Map<string, HTMLElement>();
+    grid.querySelectorAll<HTMLElement>('[data-product-card]').forEach((el) => {
+      if (el.dataset.id) cardMap.set(el.dataset.id, el);
+    });
+
+    const applyFilters = (): void => {
+      if (catalogLoaded) {
+        const result = filterAndSort(items, {
+          query: searchInput?.value ?? '',
+          filter,
+          price,
+          sort,
+        });
+        const visibleIds = new Set(result.map((i) => i.id));
+        cardMap.forEach((el, id) => {
+          el.hidden = !visibleIds.has(id);
+        });
+        result.forEach((item) => {
+          const el = cardMap.get(item.id);
+          if (el) grid.appendChild(el);
+        });
+        emptyState.hidden = result.length > 0;
+      }
+    };
+
+    const syncUi = (): void => {
+      chipButtons.forEach((b) => {
+        const on =
+          filter.mode === 'category'
+            ? b.dataset.category === filter.categoryId
+            : filter.mode === 'all' && b.dataset.category === '';
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      if (filterLabel && filterLabelText) {
+        filterLabel.hidden = filter.mode === 'all';
+        filterLabelText.textContent = `Đang lọc: ${filterName}`;
+      }
+      const n = (filter.mode !== 'all' ? 1 : 0) + (price !== 'all' ? 1 : 0) + (sort !== 'default' ? 1 : 0);
+      if (filterCount) filterCount.textContent = n > 0 ? `(${n})` : '';
+    };
+
+    const setFilter = (next: ActiveFilter, name: string): void => {
+      filter = next;
+      filterName = name;
+      syncUi();
+      applyFilters();
+    };
+
+    const resetAll = (): void => {
+      price = 'all';
+      sort = 'default';
+      if (priceSelect) priceSelect.value = 'all';
+      if (sortSelect) sortSelect.value = 'default';
+      if (searchInput) searchInput.value = '';
+      setFilter({ mode: 'all' }, '');
+    };
+
+    chipButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.category ?? '';
+        if (id === '') {
+          setFilter({ mode: 'all' }, '');
+        } else {
+          setFilter({ mode: 'category', categoryId: id }, btn.dataset.categoryName ?? '');
+        }
+      });
+    });
+
+    spaceButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const categoryIds = (btn.dataset.categoryIds ?? '').split(' ').filter((s) => s !== '');
+        setFilter({ mode: 'space', spaceId: btn.dataset.spaceId ?? '', categoryIds }, btn.dataset.spaceTitle ?? '');
+        document.getElementById('san-pham')?.scrollIntoView({ block: 'start' });
+      });
+    });
+
+    if (filterLabelClear) {
+      filterLabelClear.addEventListener('click', () => setFilter({ mode: 'all' }, ''));
+    }
+    if (resetBtn) {
+      resetBtn.addEventListener('click', resetAll);
+    }
+    if (priceSelect) {
+      priceSelect.addEventListener('change', () => {
+        price = priceSelect.value as PriceBucket;
+        syncUi();
+        applyFilters();
+      });
+    }
+    if (sortSelect) {
+      sortSelect.addEventListener('change', () => {
+        sort = sortSelect.value as SortKey;
+        syncUi();
+        applyFilters();
+      });
+    }
+    if (searchInput) {
+      searchInput.addEventListener('input', applyFilters);
+    }
+
+    if (filterDetails) {
+      const details = filterDetails;
+      const mq = window.matchMedia('(min-width: 768px)');
+      const syncOpen = (): void => {
+        details.open = mq.matches;
+      };
+      syncOpen();
+      mq.addEventListener('change', syncOpen);
+    }
+
+    syncUi();
+
+    fetch('/catalog.json')
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      })
+      .then((data: { products?: unknown }) => {
+        items = Array.isArray(data.products) ? (data.products as FilterItem[]) : [];
+        catalogLoaded = true;
+        applyFilters();
+      })
+      .catch(() => {
+        filterBar?.setAttribute('hidden', '');
+        spacesSection?.setAttribute('hidden', '');
+        document.querySelector('.header-search')?.setAttribute('hidden', '');
+      });
+  }
+}
+
+init();
 ```
 
-- Nếu `!hasProducts`, script `return` ngay đầu, không fetch (tránh hiện hai thông báo rỗng).
-- Đọc DOM: `#search-input`, `#price-select`, `#sort-select`, `#category-chips .chip`, `.space-card`, `#filter-bar`, `#khong-gian`, `#filter-details`, `#filter-count`, `#filter-label`, `#filter-label-text`, `#filter-label-clear`, `#product-grid`, `#empty-state`, `#reset-filters`. Mọi phần tử có thể không tồn tại (khi `!hasProducts`): dùng `?.` và `if (!grid) return;` trước khi chạy.
-- Đăng ký `cardMap` từ `[data-product-card]` (giữ như dòng 68–70).
-- `applyFilters()`: nếu `!catalogLoaded` thì return (dòng 74 cũ). Lấy `query = searchInput?.value ?? ''`. Gọi `const result = filterAndSort(items, { query, filter, price, sort })`. Cập nhật thẻ (`el.hidden`, `grid.appendChild`) như dòng 97–104 cũ. `emptyState.hidden = result.length > 0`.
-- `syncUi()`: cập nhật `aria-pressed` trên chip (`b.setAttribute('aria-pressed', String(...))` theo `filter`), `#filter-label` (`hidden` khi `filter.mode === 'all'`, còn lại có text `Đang lọc: ${name}` với `name` là `data-category-name` (mode `category`) hoặc `data-space-title` (mode `space`)), và `#filter-count` với `N = (filter.mode !== 'all' ? 1 : 0) + (price !== 'all' ? 1 : 0) + (sort !== 'default' ? 1 : 0)` (text `(N)` khi N > 0, rỗng khi N = 0).
-- Chip: click đặt `filter = { mode: 'category', categoryId }` (với `Tất cả` là `{ mode: 'all' }`), rồi gọi `syncUi()` và `applyFilters()`.
-- Thẻ Không gian sống: click đặt `filter = { mode: 'space', spaceId, categoryIds }` với `categoryIds = data-category-ids.split(' ')`, rồi `document.getElementById('san-pham')?.scrollIntoView()` (hoặc để link neo làm việc; chọn một cách, nên dùng `scrollIntoView` và giữ `scroll-margin-top`).
-- `#filter-label-clear` và `#reset-filters` gọi `resetAll()`: `filter = { mode: 'all' }`, `price = 'all'`, `sort = 'default'`, `searchInput.value = ''`, đặt select về giá trị mặc định, `syncUi()`, `applyFilters()`. Nút `#reset-filters` theo D10 và spec 6.1 mục 5.
-- `#price-select` và `#sort-select` đặt `price`/`sort` rồi `syncUi()` và `applyFilters()`.
-- `searchInput` `input` gọi `applyFilters()`.
-- Tải catalog:
-  - `fetch('/catalog.json')`, `then` kiểm `res.ok`, gán `items = data.products`, `catalogLoaded = true`, rồi `applyFilters()`.
-  - `catch`: ẩn `#filter-bar`, `#khong-gian`, và `.header-search` (D25, #48). Giữ SSR grid. Không xóa thẻ.
-  - Nếu `products` trong catalog.json là `[]` thì `applyFilters()` cho `emptyState` bật, nhưng `#empty-catalog` đã hiển thị từ markup; xác nhận không có `.product-card` hiển thị.
+Ghi chú đối chiếu:
+- `setFilter` là điểm duy nhất đổi `filter`, nên nhãn "Đang lọc" và `aria-pressed` luôn đồng bộ (spec 6.1 mục 5).
+- `#filter-count` đếm đúng ba nguồn: chế độ, giá, sắp xếp.
+- Nhánh `catch` ẩn `.filter-bar`, `#khong-gian` và `.header-search` (D25). Lưới SSR được giữ.
+- Dòng `filterAndSort(...)` nhận `query` thô. Hàm trim và normalize bên trong (spec #62).
 
-**Bước 5.7 (index.astro, bỏ `.active`).** Sau khi script dùng `aria-pressed`, bỏ class `active` khỏi chip trong markup và xóa rule `.chip.active` ở `global.css` (D3). Kiểm: `grep -n "chip active\|\.chip\.active" storefront/src/pages/index.astro storefront/src/styles/global.css` phải không có kết quả.
+**Bước 5.7 (bỏ `.active`).** Trong markup, chip "Tất cả" không có class `active`. Xóa rule `.chip.active` ở `global.css` (pha 1). Trạng thái chỉ đi qua `aria-pressed` (D3).
 
-**Bước 5.8 (Hero có điều kiện, kiểm chứng).** `grep -n "hero-living-room" storefront/src` phải không có kết quả ở bước này, vì pha 5 không đưa ảnh vào (#47).
+**Bước 5.8 (kiểm hero không lọt vào pha này).** Pha 5 không đưa ảnh vào. Chuỗi `hero-living-room` không được xuất hiện trong `storefront/src` ở cuối pha 5 (ảnh và cấu hình là pha 7).
 
-**Bước 5.9 (kiểm chứng).**
+**Bước 5.9 (kiểm chứng tĩnh).**
 
 ```bash
 cd D:/static-shop-cms
 grep -n "aria-pressed" storefront/src/pages/index.astro
 grep -n "from '../lib/filter'" storefront/src/pages/index.astro
 grep -n "newest" storefront/src/pages/index.astro && echo "FAIL" || echo "OK no newest"
-grep -n "as const" storefront/src/site.config.ts && echo "FAIL" || echo "OK"
+grep -n "chip active\|\.chip\.active" storefront/src/pages/index.astro storefront/src/styles/global.css && echo "FAIL" || echo "OK no active class"
+grep -rn "hero-living-room" storefront/src && echo "FAIL" || echo "OK no hero image yet"
 ```
 
-Sau `bash scripts/integration.sh` (bước build của pha 5 dùng cùng cơ chế), kiểm `storefront/dist/index.html`:
-- Có đúng một `<h1>` (D24, #56).
-- `id="sort-select"` và `id="price-select"` mỗi cái đúng một lần (spec mục 6.1 mục 5).
-- `id="empty-catalog"` không có thuộc tính `hidden` khi có sản phẩm trong snapshot seeded.
+Sau `npm run check`, mọi lỗi TS1108 (return cấp module) và TS2532 (`Map.get` không kiểm) phải không có. Kết quả `npm run check` đã là gate.
+
+Sau khi build `dist` (cổng `integration.sh` hoặc stub ở mục 2.6), kiểm `storefront/dist/index.html`:
+- `grep -c "<h1" storefront/dist/index.html` bằng `1` (spec #56).
+- `grep -o 'id="sort-select"' storefront/dist/index.html | wc -l` và `grep -o 'id="price-select"' ... | wc -l` đều bằng `1`.
+- `grep -o '<details[^>]*>' storefront/dist/index.html` có `open`.
 
 **Tiêu chí chấp nhận pha 5:**
-- Kiểm tay trên `astro preview` với dữ liệu seeded (mục 2.7), theo nhóm lọc trong mục 9 của spec: tìm `ban an` không dấu khớp đúng; `zzzzz` cho `#empty-state` hiện và 0 `.product-card` hiển thị; "Xóa bộ lọc" đưa mọi state về mặc định; chip, nhãn "Đang lọc", summary "(N)".
-- Với `STUB_MODE=no-products` (mục 2.6): `#empty-catalog` hiện, không có `.filter-bar` và không có `#product-grid` hiển thị, và không có nút "Xóa bộ lọc".
-- Với `STUB_MODE=sparse-category` (mục 2.6): chip "Chưa có hàng" không có trong DOM.
-- Chặn `/catalog.json` trong DevTools rồi tải lại: `#filter-bar`, `#khong-gian`, `.header-search` ẩn, lưới SSR đủ sản phẩm.
+- Cổng chung pass, gồm `npm test` có `filter.test.ts`.
+- Bước 5.9 pass.
+- Kiểm tay trên `astro preview`, với dữ liệu seeded (mục 2.5):
+  - Gõ `ban an` không dấu: khớp đúng sản phẩm có tên chứa `bàn ăn`. Gõ `zzzzz`: `#empty-state` hiện và không có `.product-card` nào hiển thị. Kiểm bằng `document.querySelectorAll('.product-card:not([hidden])').length === 0`.
+  - Nút "Xóa bộ lọc" đưa `filter`, giá, sắp xếp và ô tìm kiếm về mặc định.
+  - Chip đúng `aria-pressed`. Nhãn "Đang lọc" đúng. Summary `(N)` đúng.
+- Kiểm tay với mode `price-spread` (mục 2.6): `3–10 triệu` chỉ hiện `Bàn 5 triệu`; `10–20 triệu` chỉ hiện `Bàn 12 triệu`; `Từ 20 triệu` chỉ hiện `Bàn 25 triệu`.
+- Mode `no-products`: `#empty-state` hiện "Chưa có sản phẩm để hiển thị.", không có `#reset-filters`, không có `.filter-bar`, không có `#product-grid` hiển thị.
+- Mode `sparse-category`: không có chip `Chưa có hàng`.
+- Catalog lỗi (chặn `/catalog.json` trong DevTools, tải lại, seeded): `#filter-bar`, `#khong-gian`, `.header-search` ẩn. Lưới SSR đủ sản phẩm.
+- Desktop, 1024×768: `#filter-details` đang `open`, `summary` ẩn, chip và hai select cùng một hàng. Kiểm trên Chrome và Safari (R2).
+- Mobile, 375px: `#filter-details` không `open` sau khi tải. Đổi sang 1024px thì `open` thành `true`, và đổi ngược thì `false` (sync `matchMedia`).
+- Không tràn ngang: `document.documentElement.scrollWidth <= document.documentElement.clientWidth` là `true` ở 375px và 414px, trên trang chủ seeded và trên trạng thái `no-products`.
 
-**Cổng pha 5:** cổng chung, cộng `npm test` (đủ `filter.test.ts` và `catalog.test.ts`), cộng kiểm tay ở trên. Ghi kết quả kiểm tay vào báo cáo.
+**Cổng pha 5:** cổng chung, cộng các tiêu chí kiểm tay ở trên. Ghi kết quả từng mục vào báo cáo.
 
 ---
 
@@ -907,7 +1364,7 @@ Nguồn đối chiếu: `[slug].astro` hiện 236 dòng. Frontmatter dòng 1–3
 
 **Bước 6.1 (frontmatter).**
 - Thêm `import { siteConfig } from '../../site.config';` (sau dòng 4).
-- Đổi `initialOutOfStock` (dòng 26–27) thành `isOos` với cùng biểu thức. Cập nhật mọi chỗ dùng: dòng 35 (không đổi), dòng 109 (`hidden={!isOos}`).
+- Đổi `initialOutOfStock` (dòng 26–27) thành `isOos` với cùng biểu thức. Cập nhật mọi chỗ dùng: dòng 29 (`initialDiscount`) và dòng 109 (`hidden={!isOos}`). Dòng 35 là `metaDescription`, không liên quan.
 - Thêm `const ogImage = product.coverUrl === PLACEHOLDER_IMAGE ? siteConfig.defaultOgImage : product.coverUrl;` (spec 5.4, D22).
 - Thêm `const hasCta = Boolean(siteConfig.contact.hotlineTel || siteConfig.contact.zaloUrl);` (spec 6.2, #23).
 - Thêm `const hasVariants = product.variants.length > 0;`.
@@ -939,40 +1396,36 @@ Thumbnail (dòng 72–77): thêm `aria-pressed={url === initialImage ? 'true' : 
 
 **Bước 6.5 (khối giá, dòng 95–112).** Giữ nguyên `#price-current`, `#price-original`, `#price-badge`, `#price-oos-badge`. Đổi `id="price-oos-badge"` và `hidden` theo `isOos`.
 
-**Bước 6.6 (thanh CTA).** Chèn ngay sau `</article>` (dòng 141), khi `hasCta`. Thanh CTA là một `<nav>` duy nhất (spec 6.2), đặt ngoài `<article>` để `position: fixed` không bị ràng buộc bởi grid của `.detail-card`:
+**Bước 6.6 (thanh CTA, đặt trong cột thông tin).** Chèn `<nav class="cta-bar">` vào `<div>` cột thông tin (dòng 92–140 cũ), **ngay sau** khối `{product.variants.length > 0 && (...)}` (dòng 114–137), **trước** `<ShareButton>` (dòng 139). Lý do: spec 6.2 (dòng 484) yêu cầu từ 768px nằm trong cột thông tin ngay dưới chọn biến thể. Không đặt ngoài `<article>`. Dưới 768px, `position: fixed` vẫn đúng vì `.detail-card` không có `transform`, `filter` hay `contain` (`global.css:255–263`).
+
+Markup (dùng `hasCta` và `hasVariants` của bước 6.1):
 
 ```astro
-  {hasCta && (
-    <nav class="cta-bar" aria-label="Liên hệ nhanh">
-      <div class="cta-row cta-row-1">
-        <span class="cta-price" id="cta-price">{formatVnd(initialPrice)}</span>
-        {hasVariants && (
-          <span class="cta-context" id="cta-context">Đang xem: {initialVariant?.name} · {formatVnd(initialPrice)}</span>
-        )}
-      </div>
-      <div class="cta-row cta-row-2">
-        {siteConfig.contact.hotlineTel && (
-          <a class="btn-primary" href={`tel:${siteConfig.contact.hotlineTel}`}>Gọi điện</a>
-        )}
-        {siteConfig.contact.zaloUrl && (
-          <a
-            class="btn-outline"
-            href={siteConfig.contact.zaloUrl}
-            data-cta-zalo
-            data-label-default="Nhắn Zalo"
-            data-label-oos="Hỏi khi có hàng"
-          >{isOos ? 'Hỏi khi có hàng' : 'Nhắn Zalo'}</a>
-        )}
-      </div>
-    </nav>
-  )}
+{hasCta && (
+  <nav class="cta-bar" aria-label="Liên hệ nhanh">
+    <div class="cta-row cta-row-1">
+      <span class="cta-price" id="cta-price">{formatVnd(initialPrice)}</span>
+      {hasVariants && (
+        <span class="cta-context" id="cta-context">Đang xem: {initialVariant?.name} · {formatVnd(initialPrice)}</span>
+      )}
+    </div>
+    <div class="cta-row cta-row-2">
+      {siteConfig.contact.hotlineTel && (
+        <a class="btn-primary" href={`tel:${siteConfig.contact.hotlineTel}`}>Gọi điện</a>
+      )}
+      {siteConfig.contact.zaloUrl && (
+        <a class="btn-outline" href={siteConfig.contact.zaloUrl} data-cta-zalo data-label-default="Nhắn Zalo" data-label-oos="Hỏi khi có hàng">
+          {isOos ? 'Hỏi khi có hàng' : 'Nhắn Zalo'}
+        </a>
+      )}
+    </div>
+  </nav>
+)}
 ```
 
-Lưu ý: `hotlineTel` là `+84386407120`, `tel:` dùng đúng giá trị này (spec 9, "Liên hệ và chia sẻ"). Hiển thị số là `hotlineDisplay` ở footer, không ở đây. Hàng 1 luôn có `.cta-price` vì nó là giá hiện tại.
+Ghi chú: hotline dùng `hotlineTel` (`+84386407120`), hiển thị số dùng `hotlineDisplay` ở footer. Hàng 1 luôn có `.cta-price`. `.cta-context` chỉ có khi có biến thể (spec 6.2).
 
-Ghi chú: `cta-context` chỉ render khi có biến thể (spec 6.2 "Dòng Đang xem"). Khi không có biến thể, hàng 1 chỉ còn giá.
-
-**Bước 6.7 (ShareButton).** Giữ `<ShareButton title={product.name} />` nằm trong cột thông tin dưới chọn biến thể (dòng 139, không đổi). Spec 6.2: Chia sẻ inline, không trong thanh CTA.
+**Bước 6.7 (ShareButton).** Giữ `<ShareButton title={product.name} />` (dòng 139) ngay sau `<nav class="cta-bar">` của bước 6.6, vẫn trong cột thông tin. Chia sẻ không nằm trong thanh CTA (spec 6.2). Thứ tự trong cột: tên, khối giá, biến thể, thanh CTA, chia sẻ.
 
 **Bước 6.8 (mô tả và specs).** Giữ nguyên dòng 143–164, chỉ đổi cỡ chữ ở CSS (pha 1). Mô tả `white-space: pre-line` (spec 6.2).
 
@@ -1089,6 +1542,16 @@ body.page-product { --header-h: 0px; }
 
 Ghi chú: `.cta-bar` dưới 768px có `padding` safe-area theo spec 4.4 và 6.2 (thứ tự trên, phải, dưới, trái). `.cta-row-1` ẩn từ 768px (#59). `.cta-price` ở hàng 1 có `white-space: nowrap` + `overflow: hidden` + ellipsis (#76). `body.page-product` `padding-bottom` chỉ dưới 768px (spec 6.2). `.toast` bottom dưới 768px đã dùng `--cta-h` từ pha 4.
 
+**Bước 6.10b (nút biến thể, 44px trên mobile, spec #71).** Thêm vào `global.css`:
+
+```css
+@media (max-width: 767px) {
+  .variant-btn {
+    min-height: 44px;
+  }
+}
+```
+
 **Bước 6.11 (404.astro, dòng 9).** Đổi `class="share-btn"` thành `class="btn-primary"` (spec 6.3, #36). Không đổi nội dung chữ.
 
 **Bước 6.12 (placeholder-product.svg).** Thay màu theo spec 4.5. Bốn thay đổi, mỗi thay đổi là một chuỗi cần thay bằng `file_edit` hoặc sửa tay, không đổi viewBox hay hình dạng:
@@ -1196,49 +1659,60 @@ Số file đụng tới (tính theo đường dẫn đã liệt kê ở từng p
 
 ## 5. Rủi ro và điểm mở
 
-Mỗi rủi ro có cách kiểm và cách xử lý nếu sai. Mục "Chưa kiểm được ở bước này" nghĩa là cần thiết bị hoặc môi trường khác.
+Mỗi rủi ro có cách kiểm và cách xử lý nếu sai. "Chưa kiểm được ở bước này" nghĩa là cần thiết bị hoặc môi trường khác.
 
 | # | Rủi ro / điểm mở | Cách kiểm chứng | Xử lý nếu sai |
 |---|---|---|---|
-| R1 | `<script is:inline>` trong `<head>` có được Astro giữ nguyên không (spec #74) | Sau build: `sed -n '/<head>/,/<\/head>/p' storefront/dist/index.html` có `classList.add('js')`, không có `type="module"` hay `src` | Nếu Astro vẫn gom, dừng pha 4 và ghi lại. Không chuyển sang `<script>` thường vì sẽ mất cơ chế `js` (spec #74) |
-| R2 | `display: contents` trên `<details>` ở desktop, hành vi khác nhau giữa Chrome và Safari (spec 6.1 mục 5) | Kiểm tay Chrome và Safari từ 768px. `summary` đã `display: none`, cả hai select phải hiện | Nếu Safari lỗi, bỏ `contents`, để `<details>` là khối và đặt `open` cố định ở desktop |
-| R3 | Toast `role="status"` luôn trong DOM có được trình đọc màn hình đọc không (spec #57) | Kiểm tay NVDA (Windows) và VoiceOver (iOS/macOS), spec mục 9 | Chưa kiểm được ở bước này nếu không có thiết bị. Ghi rõ là "chưa kiểm" |
-| R4 | `[hidden]` bị `display` của class khác ghi đè | Pha 1 thêm `[hidden] { display: none !important; }`. Sau build, `#empty-state` có `hidden` khi có sản phẩm (kiểm bằng `grep` trong `dist/index.html`) | Nếu vẫn thấy, kiểm rule nào có `display` cao hơn trong DevTools |
-| R5 | `onerror` viết trong markup Astro có bị escape `'` không | `grep -n "onerror" storefront/dist/san-pham/ao-thun/index.html`. Chuỗi `this.onerror=null;this.src='/placeholder-product.svg'` phải nguyên vẹn | Nếu bị escape, chuyển sang listener trong `<script>` có `addEventListener('error', ...)` |
-| R6 | Chiều cao header ở 375px có thể vượt ước tính 100px (spec 4.2) vì thêm hàng nav (D1) | Ở 375px trang chủ, chạy `document.querySelector('.site-header').offsetHeight` và ghi số | Nếu lớn hơn 140px, dừng và hỏi chủ sản phẩm (gọn nav, ẩn nav, hay chấp nhận) |
-| R7 | Ảnh hero PNG 1,4 MB (A6) làm LCP chậm | Đo bằng DevTools Performance ở 375px với tốc độ mạng chậm, ghi số | Ghi nhận rủi ro. Không nén, không resize trong plan này (A6, #66). Nén là việc riêng |
-| R8 | D25: mở rộng so với spec, ẩn `.header-search` khi catalog lỗi | Chặn `/catalog.json` trong DevTools, tải lại, kiểm `.header-search` ẩn | Chủ sản phẩm có thể bác. Khi đó bỏ D25 và ghi lại ô tìm kiếm là điều khiển chết |
-| R9 | `ShareButton.astro:30` có hint `execCommand` deprecated (có sẵn) | `npm run check` vẫn 0 errors | Không gỡ trong plan này. Ghi hint vẫn còn |
-| R10 | og:image 16:9 khác 1,91:1 (A10, #72) | Chạy công cụ debug Facebook hoặc tương đương nếu có. Zalo chưa kiểm | Ghi nhận. Không tạo ảnh mới |
-| R11 | `scripts/integration.sh` chưa chạy trên Windows Git Bash trong plan này (chưa đo) | Chạy lần đầu: `git status` trước và sau. Sau khi xong, không được còn `*.integration-bak`, `worker/wrangler.toml`, `worker/.dev.vars`, `storefront/.env` là file mới ngoài ý muốn | Nếu lỗi do Windows (kill tree, đường dẫn), ghi lỗi. Dùng job `integration` trên Ubuntu CI làm cổng chính |
-| R12 | Spec chưa được duyệt; chưa có builder check độc lập (spec 8.4) | Chủ sản phẩm xác nhận spec v1.5 trước khi bắt đầu pha 1 (mục 2.0) | Không bắt đầu pha 1 |
+| R1 | `<script is:inline>` trong `<head>` có được Astro giữ nguyên không (spec #74) | Sau build: `sed -n '/<head>/,/<\/head>/p' storefront/dist/index.html` có `classList.add('js')`, không có `type="module"` hay `src` | Nếu Astro vẫn gom, dừng pha 4 và ghi lại. Không chuyển sang `<script>` thường (mất cơ chế `js`, spec #74) |
+| R2 | `display: contents` trên `<details>` ở desktop, khác nhau giữa Chrome và Safari (spec 6.1 mục 5) | Kiểm tay Chrome và Safari từ 768px. `summary` ẩn, cả hai select hiện, cùng một hàng | Nếu Safari lỗi: bỏ `contents`, để `<details>` là khối, và đặt `open` cố định ở desktop |
+| R3 | Toast `role="status"` luôn trong DOM có được trình đọc màn hình đọc không (spec #57) | Kiểm tay NVDA (Windows) và VoiceOver (iOS, macOS), spec mục 9 | Chưa kiểm được ở bước này nếu không có thiết bị. Ghi rõ "chưa kiểm" |
+| R4 | `[hidden]` bị `display` của class khác ghi đè | Pha 1 có `[hidden] { display: none !important; }`. Kiểm `#empty-state` có `hidden` khi có sản phẩm trong `dist/index.html` | Nếu vẫn thấy: kiểm rule nào có `display` cao hơn trong DevTools |
+| R5 | `onerror` viết trong markup Astro có bị escape dấu `'` không | `grep -n "onerror" storefront/dist/san-pham/ao-thun/index.html`: chuỗi `this.onerror=null;this.src='/placeholder-product.svg'` phải nguyên vẹn | Nếu bị escape: dùng `addEventListener('error', ...)` trong `<script>` |
+| R6 | Chiều cao header ở 375px (ước tính 152px, D17) | Ở 375px, trang chủ seeded: `document.querySelector('.site-header').offsetHeight` và `document.querySelector('.site-header').getBoundingClientRect().height`. Ghi số đo. Không có ngưỡng cứng | Giữ sticky (#40). Nếu số đo khác ước tính quá 10px, ghi nguyên nhân (nav xuống hàng, cỡ chữ) trước khi qua pha 5. Quyết định về chiều cao: mục 3a |
+| R7 | Ảnh hero PNG 1,4 MB (A6) làm LCP chậm | DevTools Performance, 375px, mạng chậm. Ghi số | Ghi nhận. Không nén, không resize trong plan này (A6, #66). Nén là việc riêng |
+| R8 | D25: ẩn `.header-search` khi catalog lỗi là phần mở rộng so với spec #48 | Chặn `/catalog.json`, tải lại, kiểm `.header-search` ẩn | Chủ sản phẩm có thể bác. Khi đó bỏ dòng ẩn trong `catch` (bước 5.6) và chấp nhận ô tìm kiếm không hoạt động khi catalog lỗi (ghi nhận là rủi ro UX) |
+| R9 | `ShareButton.astro:30` có hint `execCommand` deprecated (có sẵn) | `npm run check` vẫn 0 errors | Không gỡ trong plan này. Ghi hint còn |
+| R10 | og:image 16:9 khác 1,91:1 (A10, #72) | Công cụ debug của Facebook hoặc tương đương nếu có. Zalo chưa kiểm | Ghi nhận. Không tạo ảnh mới |
+| R11 | `scripts/integration.sh` chưa chạy được trên Windows Git Bash (chưa kiểm). Script ghi đè ba file cấu hình local | Chạy lần đầu, `git status` trước và sau. Không được còn `*.integration-bak`, và không có `worker/wrangler.toml`, `worker/.dev.vars`, `storefront/.env` mới ngoài ý muốn | Nếu lỗi do Windows (kill process tree, đường dẫn): ghi lỗi. Cổng chuẩn là CI job `integration` (mục 4, cổng pha 4) |
+| R12 | Spec v1.5 chưa được duyệt; chưa có builder check độc lập (spec 8.4) | Chủ sản phẩm xác nhận spec trước khi merge (mục 2.0) | Không merge vào `main` khi spec chưa duyệt. Pha 1 đến 6 vẫn làm được trên nhánh local |
 | R13 | Q1 đến Q5 chưa trả lời (tagline, hero, og:image, địa chỉ, favicon) | Mục 10 của spec | Pha 1 đến 6 ship được khi Q2 chưa duyệt (spec 8.5). `description` vẫn là tên shop (spec 5.1) |
-| R14 | Nhãn nav (D2), nhãn "Đang lọc" (D5), và quyết định D1, D21 là của plan, không phải spec | Chủ sản phẩm duyệt cùng spec | Đổi trong `BaseLayout.astro` và `index.astro` |
-| R15 | D10: `#empty-catalog` lệch id so với `#empty-state` trong spec | Đối chiếu với spec 6.1 mục 5 và #68 | Gộp hai thẻ nếu chủ sản phẩm muốn đúng id. Hành vi không đổi |
+| R14 | Nhãn nav (D2), nhãn "Đang lọc" (D5) là quyết định của plan | Chủ sản phẩm duyệt cùng spec (mục 3a) | Đổi trong `index.astro` và `BaseLayout.astro` |
+| R15 | Mâu thuẫn spec về hero: spec 6.4 đặt hero trong `index.astro`, spec 8.5 chỉ nêu hero ở pha 7. D7 chọn pha 5 | Đối chiếu spec 6.4 (`storefront/src/pages/index.astro`, dòng bảng) và 8.5 pha 7 | Nếu chủ sản phẩm muốn pha 7: chuyển markup và CSS hero (bước 5.2 và 5.5 mục 2) sang pha 7. Phải sửa spec 8.5 và 6.4 |
+| R16 | Lỗi và mâu thuẫn trong spec v1.5 cần sửa khi duyệt | Danh sách: (a) spec 6.1 mục 5 và dòng 383 có `return` cấp module (TS1108), plan đã thay bằng `init()` (D28); (b) spec #48 cần ghi thêm `.header-search` (D25); (c) spec 6.4 và 8.5 mâu thuẫn về hero (D7); (d) spec #68 và 6.1 mục 5 nói "ẩn" trong khi D10 render có điều kiện, hành vi giống nhau | Sửa spec khi chủ sản phẩm duyệt. Plan không tự sửa spec |
+| R17 | Header sticky cao 152px (ước tính) chiếm khoảng 23% chiều cao màn hình 375×667. Rủi ro UX | Đo trên thiết bị thật (mục 6). Ghi cảm nhận | Chủ sản phẩm chọn trong mục 3a: giữ sticky, rút gọn header, hoặc đảo #40 (cần ký spec) |
+| R18 | Cổng pha 4 chuẩn là CI. Không push trong plan này, nên cổng CI chưa chạy được | Kiểm sau khi chủ sản phẩm cho phép push: job `integration` xanh | Pha 5 và 6 không merge khi integration chưa xanh |
 
 ---
 
 ## 6. Checklist kiểm thử thủ công
 
-Căn cứ: spec mục 9. Mục này chỉ liệt kê những gì cần làm tay. Mỗi mục ghi kết quả thật (đạt, lỗi, hoặc "chưa kiểm") vào báo cáo cuối. Không ghi "đạt" cho mục chưa làm.
+Căn cứ: spec mục 9. Mục này chỉ liệt kê việc làm tay. Mỗi mục ghi kết quả thật (đạt, lỗi, hoặc "chưa kiểm") vào báo cáo cuối. Không ghi "đạt" cho mục chưa làm.
+
+Ba lệnh dùng nhiều trong DevTools console:
+- Không tràn ngang: `document.documentElement.scrollWidth <= document.documentElement.clientWidth` (phải là `true`).
+- Chiều cao thanh CTA: `document.querySelector('.cta-bar')?.offsetHeight`.
+- Chiều cao header: `document.querySelector('.site-header')?.offsetHeight`.
 
 | Hạng mục | Cách làm | Điều kiện đạt | Ghi chú thiết bị |
 |---|---|---|---|
-| 375px | DevTools device mode 375×667, `astro preview` với seeded | Không tràn ngang (`scrollWidth <= clientWidth`), `.cta-bar` ≤ 120px (#59), giá và "Đang xem" nằm gọn | Ghi kích thước `.cta-bar` và `--header-h` |
-| 414px | Cùng cách, 414 | Không tràn ngang | Trang chủ, chi tiết có tên dài, 404, empty state (spec mục 9) |
-| Zalo in-app (Android và iOS) | Gửi link preview vào Zalo, mở trong trình duyệt của Zalo | `.cta-bar` đúng vị trí, không che footer, `navigator.share` thường không có, chia sẻ rơi về clipboard (A7) | Cần thiết bị thật. Nếu không có, ghi "chưa kiểm" |
-| Safari iOS | Mở bản preview trên iPhone | `env(safe-area-inset-bottom)` đúng, `<details>` mở đúng (A11) | Cần thiết bị thật |
-| Trình đọc màn hình | NVDA trên Windows: bấm Chia sẻ, nghe thông báo. VoiceOver cho iOS/macOS | Thông báo "Đã sao chép liên kết" được đọc (R3) | Cần thiết bị. Không tự động hóa |
-| Focus trên hero | Tab tới nút CTA của hero khi `hero.title` có nội dung (sau pha 7) | Viền focus màu trắng (`--on-primary`), đo được ≥ 3:1 (#60) | Chỉ có sau pha 7. Trước đó ghi "không áp dụng" |
-| Ảnh lỗi (lưới) | DevTools Network, chặn một URL `media.example.test` của sản phẩm `ao-thun`, tải lại trang chủ | Thẻ hiện placeholder một lần, không lặp | Kiểm cả lần tải đầu (SSR) |
+| 375px, trang chủ | DevTools device mode 375×667, `astro preview` với seeded | Không tràn ngang. `.cta-bar` đo được (ngưỡng mềm, xem ghi chú). Ghi chiều cao header (R6) | Ghi số, không đặt ngưỡng cứng cho header |
+| 375px, trang chi tiết | `/san-pham/ao-thun/` | Không tràn ngang. Giá, dòng "Đang xem", hai nút 44px nằm gọn. `.cta-bar` ≤ 120px (#59) | Ngưỡng 120px là của spec, giữ nguyên |
+| 414px | Cùng cách, 414×896 | Không tràn ngang trên trang chủ, trang chi tiết có tên dài (nhập tên thử), 404, empty state | Spec mục 9 |
+| Desktop 1024px | Responsive 1024×768 | `#filter-details` `open`, `summary` ẩn, chip và hai select cùng hàng. Lưới 4 cột | Chrome và Safari (R2) |
+| Safari iOS và Zalo in-app | Mở bản preview trên iPhone, gửi link vào Zalo | `.cta-bar` đúng vị trí, không che footer. `navigator.share` thường không có, chia sẻ rơi về clipboard (A7). `env(safe-area-inset-bottom)` đúng (A11) | Cần thiết bị thật. Nếu không có, ghi "chưa kiểm" |
+| Trình đọc màn hình | NVDA trên Windows: bấm Chia sẻ, nghe thông báo. VoiceOver cho iOS, macOS | "Đã sao chép liên kết" được đọc (R3) | Cần thiết bị. Không tự động hóa |
+| Focus trên hero | Tab tới nút CTA của hero khi có `hero.title` (sau pha 7) | Viền focus màu trắng (`--on-primary`), đo ≥ 3:1 (#60) | Chỉ có sau pha 7. Trước đó ghi "không áp dụng" |
+| Ảnh lỗi (lưới) | DevTools Network: chặn một URL `media.example.test` của `ao-thun`, tải lại trang chủ | Thẻ hiện placeholder một lần, không lặp | Kiểm cả lần tải đầu (SSR) |
 | Ảnh lỗi (chi tiết) | Chặn ảnh chính của `ao-thun`, tải lại trang chi tiết | Placeholder một lần (`onerror` markup SSR, R5) | |
 | Ảnh lỗi (đổi biến thể) | Chọn biến thể có `image_url` bị chặn | Placeholder một lần, không lặp (#30) | |
-| Empty (lọc ra 0) | Gõ `zzzzz` trên trang chủ seeded | `#empty-state` hiện, 0 `.product-card` hiển thị, nút "Xóa bộ lọc" đưa về mặc định | |
-| Products rỗng | `STUB_MODE=no-products` (mục 2.6) | `#empty-catalog` hiện, không có `.filter-bar`, không có nút "Xóa bộ lọc" (#68) | |
-| Thiếu cấu hình liên hệ | Tạm sửa `storefront/src/site.config.ts`: đặt `hotlineTel` và `zaloUrl` là `''`, build và kiểm, rồi khôi phục bằng `git restore`. Không commit | `.cta-bar` ẩn, footer không có dòng trống, không có link `tel:` hay Zalo giả (spec mục 7) | Thử riêng từng trường: chỉ bỏ `hotlineTel`, rồi chỉ bỏ `zaloUrl` |
-| Catalog lỗi | Chặn `/catalog.json` trong DevTools, tải lại trang chủ | `.filter-bar`, `#khong-gian`, `.header-search` ẩn; lưới SSR đủ sản phẩm (#48, D25) | |
+| Empty (lọc ra 0) | Gõ `zzzzz` trên trang chủ seeded | `#empty-state` hiện, không có `.product-card` nào hiển thị, nút "Xóa bộ lọc" đưa về mặc định | |
+| Products rỗng | `STUB_MODE=no-products` (mục 2.6) | `#empty-state` hiện "Chưa có sản phẩm để hiển thị.", không có nút, không có `.filter-bar`, không có `#product-grid` hiển thị (#68) | |
+| Khoảng giá | `STUB_MODE=price-spread`: chọn `3–10 triệu`, `10–20 triệu`, `Từ 20 triệu` | Mỗi lựa chọn chỉ hiện đúng một sản phẩm (mục 2.7) | |
+| Thiếu cấu hình liên hệ | Tạm sửa `storefront/src/site.config.ts`: đặt `hotlineTel` là `''`, build và kiểm. Rồi khôi phục bằng `git restore storefront/src/site.config.ts`. Không commit | Nút Gọi điện ẩn, `.cta-bar` vẫn có nút Zalo. Footer không có dòng trống, không có link `tel:` rỗng (spec mục 7). Thử riêng `zaloUrl` tương tự | Thử riêng từng trường |
+| Catalog lỗi | Chặn `/catalog.json` trong DevTools, tải lại trang chủ (seeded) | `.filter-bar`, `#khong-gian`, `.header-search` ẩn. Lưới SSR đủ sản phẩm (#48, D25) | |
 | Tắt JS | DevTools tắt JavaScript, tải lại trang chủ | `.filter-bar` ẩn (`html:not(.js)`), lưới SSR đủ (#65) | |
-| Tương phản | Script inline tính lại bảng mục 4.1 (không lưu repo) | Mọi cặp chữ ≥ 4,5:1 (spec #54, #64) | Đã đo ở bước lập plan, khớp spec (mục 7) |
+| Một H1 | `document.querySelectorAll('h1').length` trên trang chủ, cả có và không có hero | Bằng `1` (#56, D24) | |
+| Tương phản | Script inline tính lại bảng mục 4.1 (không lưu repo) | Mọi cặp chữ ≥ 4,5:1 (spec #54, #64). Đã đo ở bước lập plan, khớp spec | |
 
 ---
 
@@ -1273,10 +1747,45 @@ Tổng: 12 file trong pha 1 đến 6, cộng 2 file ảnh ở pha 7, cộng plan
 ## 8. Cách hoàn tất
 
 1. Thực thi theo pha 1 đến 7 (mục 4). Mỗi pha một commit, message tiếng Anh theo Conventional Commits, kết thúc bằng `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-2. Không merge vào `main` trong plan này. Không push.
+2. Không merge vào `main`, không push trong plan này. Cổng tích hợp chuẩn là CI job `integration` (mục 4, cổng pha 4), chạy sau khi có quyền push.
 3. Trước khi merge (sau pha cuối đã duyệt, hoặc khi dừng ở pha đã duyệt):
    - `git fetch origin` rồi `git rev-parse --short origin/main`.
    - Nếu khác `0398961`, rebase nhánh lên `origin/main` trước khi merge (spec 8.3). Hiện không cần rebase.
    - Chạy lại toàn bộ cổng chung và `bash scripts/integration.sh` sau rebase.
 4. Báo cáo cuối cần có: `.cta-bar` đo ở 375px, `--header-h` đo ở 375px, kết quả script tương phản, kết quả từng mục mục 6 (đạt, lỗi, hoặc chưa kiểm), và danh sách R đã xử lý hoặc còn mở.
 5. Checkbox không dùng làm bằng chứng hoàn thành (spec mục 8.3, "Chưa xác minh"). Bằng chứng là kết quả lệnh và file thật.
+
+---
+
+## 9. Phụ lục: đối chiếu review v1.0 → v1.1
+
+Review độc lập của v1.0 (commit `b8fc0b5`) có 21 điểm. Mỗi điểm đã kiểm lại bằng file thật trước khi sửa. Không điểm nào bị bác bỏ hoàn toàn. Điểm 4 và điểm 15 có phần không áp dụng hoặc chờ quyết định, ghi rõ bên dưới.
+
+| Điểm | Kiểm chứng | Xử lý trong v1.1 |
+|---|---|---|
+| 1 (Cao) `return` cấp module | Đúng: `tsc --strict` báo TS1108 (`D:/scratch/tscheck/a_toplevel_return.ts`) | Script bọc trong `init()` (bước 5.6), D28 |
+| 2a (Cao) thiếu `html:not(.js) .filter-bar` | Đúng | Bước 4.11b |
+| 2b (Cao) thiếu `open` và `matchMedia` | Đúng | `open` trên `<details>` (bước 5.5), `syncOpen` (bước 5.6), kiểm desktop (mục 6) |
+| 3 (Cao) `Map.get` không kiểm | Đúng: `tsc --strict` báo TS2532 và TS2345 | Bước 5.4 dùng `flatMap` và `?? 0`, đã type-check |
+| 4 (Cao) ngân sách header 140px | Một phần đúng. 140px không có căn cứ (đã bỏ). Ước tính 152px đúng số học. Đề xuất không sticky đảo spec #40, spec 8.1 là ràng buộc nên **không áp dụng** | D17 (152px, không ngưỡng), R6, R17, mục 3a. Quyết định không sticky chờ chủ sản phẩm |
+| 5 (Cao) cổng pha 4 phụ thuộc Windows | Đúng | Mục 4, cổng pha 4: local tùy chọn, CI là cổng chuẩn. R11, R18 |
+| 6 (TB) `sr-only` cho H1 | Đúng: spec dòng 346, H1 hiện 28px | Bước 5.5 (H1 hiện), D24 |
+| 7 (TB) `min-height: 44px` | Đúng: spec #71 | Bước 5.1 (chip, select, summary), bước 6.10b (variant-btn) |
+| 8 (TB) thứ tự `font: inherit` | Đúng về cơ chế. Lỗi nằm ở khối `.btn-*`, nằm ở bước 5.2 (không phải 4.10). Mẫu đúng `global.css:394–395` | Bước 5.2 đặt `font: inherit;` trước `font-weight` |
+| 9 (TB) `.cta-bar` ngoài `<article>` | Đúng: spec dòng 484 yêu cầu trong cột thông tin | Bước 6.6, D27 |
+| 10 (TB) dòng 35 sai | Đúng: `[slug].astro:26` (khai báo), `:29` (`initialDiscount`), `:109` (`hidden`). Dòng 35 là `metaDescription` | Bước 6.1 sửa thành dòng 29 và 109 |
+| 11 (TB) thiếu tagline | Đúng | Bước 5.5 mục 4, D29 |
+| 12 (TB) baseline | Đã chạy lại 4 gate. Khớp v1.0. Memory "lỗi lint" không tái hiện | Mục 2.3 (đo lại 20/12/2026) |
+| 13 (TB) bucket sai | Đúng: 140.000 và 90.000 đều thuộc `lt3`. Thêm mode `price-spread` | Mục 2.6, 2.7 |
+| 14 (Thấp) D10 | Đúng, đồng ý dùng `#empty-state` | D10, bước 5.5 |
+| 15 (Thấp) D25 | Chấp nhận. Wording spec #48 không sửa trong plan (cần chủ sản phẩm) | D25, mục 3a, R16 |
+| 16 (Thấp) nhãn "Câu chuyện" | Đúng: spec 5.1 dùng "Triết lý thiết kế" | D2, bước 5.4 (`brandStory.title`) |
+| 17 (Thấp) `1–127` | Đúng: `wc -l` = 126 | Mục 2.5 |
+| 18 (Thấp) `scrollWidth` | Đúng, thiếu | Bước 5.9, tiêu chí pha 5, mục 6 |
+| 19 (Thấp) spec `199–277` | Đúng: dòng 199 là fence ```ts, dòng 277 là fence đóng. Phạm vi đúng là `200–276` | Pha 2, bước 2.1 |
+| 20 (Thấp) skeleton và stub | Đúng | Khung `filter.test.ts` (pha 3, đã kiểm `tsc --strict`), stub đầy đủ (mục 2.6, đã chạy thử) |
+| 21 (Thấp) hero pha 5 hay 7 | Chọn pha 5 theo spec 6.4. Mâu thuẫn ghi lại | D7, R15, R16 |
+
+Đối chiếu checkbox (plan `engineering-hardening`, đo 20/12/2026): 87 dòng `- [ ]`, 88 lần khớp `[ ]` (dòng 3 là câu hướng dẫn), 0 `- [x]`. Số này chỉ để đối chiếu. Checkbox không là bằng chứng hoàn thành (spec 8.3).
+
+Mục đã đổi, ngoài review: điều kiện bắt đầu (mục 2.0, không đợi Q1 đến Q5); D17 giữ sticky theo spec #40 thay vì đề xuất của điều phối (mục 3a).

@@ -2,133 +2,351 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import ProductCard from '../components/ProductCard.astro';
 import { getCatalog } from '../lib/catalog';
+import { siteConfig } from '../site.config';
 
 const catalog = await getCatalog();
+const hasProducts = catalog.products.length > 0;
+
+const slugToId = new Map(catalog.categories.map((c) => [c.slug, c.id] as const));
+const countById = new Map<string, number>();
+for (const p of catalog.products) {
+  if (p.category_id) countById.set(p.category_id, (countById.get(p.category_id) ?? 0) + 1);
+}
+
+// Spec 5.3: slug không tồn tại bị bỏ kèm console.warn lúc build. Thẻ rỗng bị ẩn.
+const spaces = siteConfig.livingSpaces
+  .map((space) => ({
+    id: space.id,
+    title: space.title,
+    subtitle: space.subtitle,
+    categoryIds: space.categorySlugs.flatMap((slug) => {
+      const id = slugToId.get(slug);
+      if (id === undefined) {
+        console.warn(`[livingSpaces] slug không tồn tại: ${slug}`);
+        return [];
+      }
+      return (countById.get(id) ?? 0) > 0 ? [id] : [];
+    }),
+  }))
+  .filter((s) => s.categoryIds.length > 0);
+
+// Spec #49: chỉ hiện danh mục có ít nhất một sản phẩm.
+const visibleCategories = catalog.categories.filter((c) => (countById.get(c.id) ?? 0) > 0);
+
+const hasHero = Boolean(siteConfig.hero.title || siteConfig.hero.image);
+const heroImage = siteConfig.hero.image;
+// Spec #56: H1 là hero.title, nếu rỗng là siteConfig.name. Luôn đúng một H1.
+const heroTitle = siteConfig.hero.title || siteConfig.name;
+
+// D2: nav chỉ hiện mục có nội dung (spec 5.2).
+const navLinks = [
+  ...(spaces.length > 0 ? [{ href: '#khong-gian', label: 'Không gian sống' }] : []),
+  { href: '#san-pham', label: 'Sản phẩm' },
+  ...(siteConfig.brandStory.body ? [{ href: '#cau-chuyen', label: siteConfig.brandStory.title }] : []),
+];
 ---
 
-<BaseLayout showSearch={true} canonicalPath="/">
-  <div class="filter-bar">
-    <div class="chips" id="category-chips">
-      <button type="button" class="chip active" data-category="">
-        Tất cả
-      </button>
-      {catalog.categories.map((cat) => (
-        <button type="button" class="chip" data-category={cat.id}>
-          {cat.name}
-        </button>
+<BaseLayout showSearch={true} canonicalPath="/" navLinks={navLinks}>
+  {hasHero && (
+    <section class={`hero${heroImage ? '' : ' hero--plain'}`} aria-labelledby="hero-title">
+      {heroImage && (
+        <>
+          <img
+            class="hero-img"
+            src={heroImage}
+            alt={siteConfig.hero.imageAlt}
+            width="1280"
+            height="720"
+            fetchpriority="high"
+            decoding="async"
+          />
+          <div class="hero-overlay" aria-hidden="true"></div>
+        </>
+      )}
+      <div class="hero-content">
+        {siteConfig.hero.eyebrow && <p class="hero-eyebrow">{siteConfig.hero.eyebrow}</p>}
+        <h1 id="hero-title" class="hero-title">
+          {heroTitle}
+        </h1>
+        {siteConfig.hero.subtitle && <p class="hero-subtitle">{siteConfig.hero.subtitle}</p>}
+        {siteConfig.hero.ctaLabel && (
+          <a class="btn-primary--inverse" href="#san-pham">
+            {siteConfig.hero.ctaLabel}
+          </a>
+        )}
+      </div>
+    </section>
+  )}
+
+  {spaces.length > 0 && (
+    <section id="khong-gian" class="section-card" aria-labelledby="khong-gian-title">
+      <h2 id="khong-gian-title">Không gian sống</h2>
+      <div class="space-grid">
+        {spaces.map((s) => (
+          <button
+            type="button"
+            class="space-card"
+            data-space-id={s.id}
+            data-space-title={s.title}
+            data-category-ids={s.categoryIds.join(' ')}
+          >
+            <h3>{s.title}</h3>
+            <p>{s.subtitle}</p>
+          </button>
+        ))}
+      </div>
+    </section>
+  )}
+
+  <section id="san-pham" aria-label="Sản phẩm">
+    {!hasHero && (
+      <h1 id="hero-title" class="page-title">
+        {heroTitle}
+      </h1>
+    )}
+    {siteConfig.tagline && <p class="tagline">{siteConfig.tagline}</p>}
+
+    {hasProducts && (
+      <div class="filter-bar" id="filter-bar">
+        <div class="chips" id="category-chips" role="group" aria-label="Danh mục">
+          <button type="button" class="chip" data-category="" aria-pressed="true">
+            Tất cả
+          </button>
+          {visibleCategories.map((c) => (
+            <button type="button" class="chip" data-category={c.id} data-category-name={c.name} aria-pressed="false">
+              {c.name}
+            </button>
+          ))}
+        </div>
+        <details class="filter-details" id="filter-details" open>
+          <summary>
+            Lọc và sắp xếp <span id="filter-count"></span>
+          </summary>
+          <select id="price-select" class="sort-select" aria-label="Lọc theo giá">
+            <option value="all">Tất cả</option>
+            <option value="lt3">Dưới 3 triệu</option>
+            <option value="3to10">3–10 triệu</option>
+            <option value="10to20">10–20 triệu</option>
+            <option value="gte20">Từ 20 triệu</option>
+          </select>
+          <select id="sort-select" class="sort-select" aria-label="Sắp xếp sản phẩm">
+            <option value="default">Mặc định</option>
+            <option value="price_asc">Giá thấp → cao</option>
+            <option value="price_desc">Giá cao → thấp</option>
+          </select>
+        </details>
+        <div class="filter-label" id="filter-label" hidden>
+          <span id="filter-label-text"></span>
+          <button type="button" id="filter-label-clear" aria-label="Xóa nhãn lọc">
+            ×
+          </button>
+        </div>
+      </div>
+    )}
+
+    <div
+      class="product-grid"
+      id="product-grid"
+      data-has-products={hasProducts ? 'true' : 'false'}
+      hidden={!hasProducts}
+    >
+      {catalog.products.map((product) => (
+        <ProductCard product={product} />
       ))}
     </div>
 
-    <select id="sort-select" class="sort-select" aria-label="Sắp xếp sản phẩm">
-      <option value="newest">Mới nhất</option>
-      <option value="price_asc">Giá thấp → cao</option>
-      <option value="price_desc">Giá cao → thấp</option>
-    </select>
-  </div>
+    <div class="empty-state" id="empty-state" hidden={hasProducts}>
+      {hasProducts ? (
+        <>
+          Không tìm thấy sản phẩm phù hợp.
+          <button type="button" class="btn-outline" id="reset-filters">
+            Xóa bộ lọc
+          </button>
+        </>
+      ) : (
+        'Chưa có sản phẩm để hiển thị.'
+      )}
+    </div>
+  </section>
 
-  <div class="product-grid" id="product-grid">
-    {catalog.products.map((product) => (
-      <ProductCard product={product} />
-    ))}
-  </div>
+  {siteConfig.brandStory.body && (
+    <section id="cau-chuyen" class="section-card" aria-labelledby="cau-chuyen-title">
+      <h2 id="cau-chuyen-title">{siteConfig.brandStory.title}</h2>
+      <p class="description-text">{siteConfig.brandStory.body}</p>
+    </section>
+  )}
 
-  <div class="empty-state" id="empty-state" hidden={catalog.products.length > 0}>
-    Không tìm thấy sản phẩm phù hợp.
-  </div>
+  {siteConfig.commitments.length > 0 && (
+    <section class="section-card" aria-labelledby="cam-ket-title">
+      <h2 id="cam-ket-title">Cam kết dịch vụ</h2>
+      <ul>
+        {siteConfig.commitments.map((c) => (
+          <li>
+            <strong>{c.title}</strong> {c.description}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )}
+</BaseLayout>
 
-  <script>
-    interface CatalogItem {
-      id: string;
-      name: string;
-      category_id: string | null;
-      displayMinPrice: number;
-      sort_order: number;
-      updated_at: string;
-    }
+<script>
+  import { filterAndSort, type ActiveFilter, type FilterItem, type PriceBucket, type SortKey } from '../lib/filter';
 
-    function normalizeVi(text: string): string {
-      return text
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .replace(/[đĐ]/g, 'd')
-        .toLowerCase();
-    }
-
-    const searchInput = document.getElementById('search-input') as HTMLInputElement | null;
-    const sortSelect = document.getElementById('sort-select') as HTMLSelectElement | null;
-    const chipButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('#category-chips .chip'));
+  function init(): void {
     const grid = document.getElementById('product-grid');
     const emptyState = document.getElementById('empty-state');
+    const filterBar = document.getElementById('filter-bar');
+    const spacesSection = document.getElementById('khong-gian');
+    const searchInput = document.getElementById('search-input') as HTMLInputElement | null;
+    const priceSelect = document.getElementById('price-select') as HTMLSelectElement | null;
+    const sortSelect = document.getElementById('sort-select') as HTMLSelectElement | null;
+    const chipButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('#category-chips .chip'));
+    const spaceButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('.space-card'));
+    const filterDetails = document.getElementById('filter-details') as HTMLDetailsElement | null;
+    const filterCount = document.getElementById('filter-count');
+    const filterLabel = document.getElementById('filter-label');
+    const filterLabelText = document.getElementById('filter-label-text');
+    const filterLabelClear = document.getElementById('filter-label-clear');
+    const resetBtn = document.getElementById('reset-filters');
+    const hasProducts = grid?.dataset.hasProducts === 'true';
 
-    let selectedCategory = '';
-    let catalogLoaded = false;
-    let items: CatalogItem[] = [];
-    const cardMap = new Map<string, HTMLElement>();
-
-    document.querySelectorAll<HTMLElement>('[data-product-card]').forEach((el) => {
-      if (el.dataset.id) cardMap.set(el.dataset.id, el);
-    });
-
-    function applyFilters() {
-      // Never wipe the SSR grid before catalog.json finishes loading
-      if (!grid || !emptyState || !catalogLoaded) return;
-      const query = normalizeVi((searchInput?.value || '').trim());
-      const sort = sortSelect?.value || 'newest';
-
-      const filtered = items.filter((item) => {
-        if (selectedCategory && item.category_id !== selectedCategory) return false;
-        if (query && !normalizeVi(item.name).includes(query)) return false;
-        return true;
+    if (grid && emptyState && hasProducts) {
+      let filter: ActiveFilter = { mode: 'all' };
+      let filterName = '';
+      let price: PriceBucket = 'all';
+      let sort: SortKey = 'default';
+      let items: FilterItem[] = [];
+      let catalogLoaded = false;
+      const cardMap = new Map<string, HTMLElement>();
+      grid.querySelectorAll<HTMLElement>('[data-product-card]').forEach((el) => {
+        if (el.dataset.id) cardMap.set(el.dataset.id, el);
       });
 
-      // Out-of-stock products are intentionally NOT pushed to the bottom (DECISIONS.md N2)
-      filtered.sort((a, b) => {
-        if (sort === 'price_asc' && a.displayMinPrice !== b.displayMinPrice) {
-          return a.displayMinPrice - b.displayMinPrice;
+      const applyFilters = (): void => {
+        if (catalogLoaded) {
+          const result = filterAndSort(items, {
+            query: searchInput?.value ?? '',
+            filter,
+            price,
+            sort,
+          });
+          const visibleIds = new Set(result.map((i) => i.id));
+          cardMap.forEach((el, id) => {
+            el.hidden = !visibleIds.has(id);
+          });
+          result.forEach((item) => {
+            const el = cardMap.get(item.id);
+            if (el) grid.appendChild(el);
+          });
+          emptyState.hidden = result.length > 0;
         }
-        if (sort === 'price_desc' && a.displayMinPrice !== b.displayMinPrice) {
-          return b.displayMinPrice - a.displayMinPrice;
+      };
+
+      const syncUi = (): void => {
+        chipButtons.forEach((b) => {
+          const on =
+            filter.mode === 'category'
+              ? b.dataset.category === filter.categoryId
+              : filter.mode === 'all' && b.dataset.category === '';
+          b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        if (filterLabel && filterLabelText) {
+          filterLabel.hidden = filter.mode === 'all';
+          filterLabelText.textContent = `Đang lọc: ${filterName}`;
         }
-        if (a.sort_order !== b.sort_order) return a.sort_order - b.sort_order;
-        return b.updated_at.localeCompare(a.updated_at);
+        const n = (filter.mode !== 'all' ? 1 : 0) + (price !== 'all' ? 1 : 0) + (sort !== 'default' ? 1 : 0);
+        if (filterCount) filterCount.textContent = n > 0 ? `(${n})` : '';
+      };
+
+      const setFilter = (next: ActiveFilter, name: string): void => {
+        filter = next;
+        filterName = name;
+        syncUi();
+        applyFilters();
+      };
+
+      const resetAll = (): void => {
+        price = 'all';
+        sort = 'default';
+        if (priceSelect) priceSelect.value = 'all';
+        if (sortSelect) sortSelect.value = 'default';
+        if (searchInput) searchInput.value = '';
+        setFilter({ mode: 'all' }, '');
+      };
+
+      chipButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.category ?? '';
+          if (id === '') {
+            setFilter({ mode: 'all' }, '');
+          } else {
+            setFilter({ mode: 'category', categoryId: id }, btn.dataset.categoryName ?? '');
+          }
+        });
       });
 
-      // Re-order & toggle visibility without syncing to URL query string (DECISIONS.md N6)
-      const visibleIds = new Set(filtered.map((i) => i.id));
-      for (const [id, el] of cardMap.entries()) {
-        el.hidden = !visibleIds.has(id);
+      spaceButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const categoryIds = (btn.dataset.categoryIds ?? '').split(' ').filter((s) => s !== '');
+          setFilter({ mode: 'space', spaceId: btn.dataset.spaceId ?? '', categoryIds }, btn.dataset.spaceTitle ?? '');
+          document.getElementById('san-pham')?.scrollIntoView({ block: 'start' });
+        });
+      });
+
+      if (filterLabelClear) {
+        filterLabelClear.addEventListener('click', () => setFilter({ mode: 'all' }, ''));
       }
-      for (const item of filtered) {
-        const el = cardMap.get(item.id);
-        if (el) grid.appendChild(el);
+      if (resetBtn) {
+        resetBtn.addEventListener('click', resetAll);
+      }
+      if (priceSelect) {
+        priceSelect.addEventListener('change', () => {
+          price = priceSelect.value as PriceBucket;
+          syncUi();
+          applyFilters();
+        });
+      }
+      if (sortSelect) {
+        sortSelect.addEventListener('change', () => {
+          sort = sortSelect.value as SortKey;
+          syncUi();
+          applyFilters();
+        });
+      }
+      if (searchInput) {
+        searchInput.addEventListener('input', applyFilters);
       }
 
-      emptyState.hidden = filtered.length > 0;
+      if (filterDetails) {
+        const details = filterDetails;
+        const mq = window.matchMedia('(min-width: 768px)');
+        const syncOpen = (): void => {
+          details.open = mq.matches;
+        };
+        syncOpen();
+        mq.addEventListener('change', syncOpen);
+      }
+
+      syncUi();
+
+      fetch('/catalog.json')
+        .then((res) => {
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          return res.json();
+        })
+        .then((data: { products?: unknown }) => {
+          items = Array.isArray(data.products) ? (data.products as FilterItem[]) : [];
+          catalogLoaded = true;
+          applyFilters();
+        })
+        .catch(() => {
+          filterBar?.setAttribute('hidden', '');
+          spacesSection?.setAttribute('hidden', '');
+          document.querySelector('.header-search')?.setAttribute('hidden', '');
+        });
     }
+  }
 
-    chipButtons.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        selectedCategory = btn.dataset.category || '';
-        chipButtons.forEach((b) => b.classList.toggle('active', b === btn));
-        applyFilters();
-      });
-    });
-
-    searchInput?.addEventListener('input', applyFilters);
-    sortSelect?.addEventListener('change', applyFilters);
-
-    fetch('/catalog.json')
-      .then((res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return res.json();
-      })
-      .then((data) => {
-        items = Array.isArray(data.products) ? data.products : [];
-        catalogLoaded = true;
-        applyFilters();
-      })
-      .catch(() => {
-        // Keep SSR grid visible if catalog.json fails on a flaky mobile connection
-      });
-  </script>
-</BaseLayout>
+  init();
+</script>

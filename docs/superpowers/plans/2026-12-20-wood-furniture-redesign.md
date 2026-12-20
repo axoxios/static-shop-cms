@@ -3,7 +3,7 @@
 **Spec:** `docs/superpowers/specs/2026-12-20-wood-furniture-redesign-design.md` (v1.5). Spec là nguồn quyết định. Plan này chỉ nêu cách làm, không đổi quyết định nào trong spec mục 8.1.
 **Nhánh:** `feat/wood-furniture-redesign` (HEAD `5d27f00`)
 **Căn cứ:** `origin/main` = `0398961` = merge-base của nhánh (đo 20/12/2026).
-**Phiên bản:** v1.2 (sửa theo review của v1.1 ở commit `7728f29`; đối chiếu ở mục 9).
+**Phiên bản:** v1.3 (sửa theo review của v1.2 ở commit `c8978a6`; đối chiếu ở mục 9).
 **Trạng thái:** Chưa thực thi. Spec v1.5 vẫn Chờ duyệt (spec 8.4), chưa có builder check độc lập.
 
 ---
@@ -21,7 +21,8 @@
 
 ### 2.0 Điều kiện bắt đầu
 
-- **Pha 1 và pha 3 được phép bắt đầu** sau khi reviewer xác nhận plan v1.2 (điều phối đã báo: plan v1.1 được đánh giá READY WITH MINOR EDITS, pha 1 và 3 có thể bắt đầu). Không chờ Q1 đến Q5 (spec mục 10). Q1 đến Q5 chỉ chặn go-live.
+- **Pha 1 và pha 3 được phép bắt đầu ngay** (reviewer v1.2 đã đánh giá READY WITH MINOR EDITS). Không chờ Q1 đến Q5.
+- **Pha 4 và pha 6 chỉ bắt đầu khi** (a) reviewer xác nhận plan v1.3, và (b) D30 đã được ghi (mục 3, có). Điều kiện này do reviewer v1.2 yêu cầu (một bên NEEDS REVISION).
 - **Pha 2, 4, 5, 6** chỉ bắt đầu khi đã xong pha trước và cổng của pha đó đạt.
 - Spec v1.5 vẫn ở trạng thái **Chờ duyệt** (spec 8.4). Plan không coi spec là đã duyệt. Chủ sản phẩm xác nhận spec và các mục ở mục 3a trước khi merge vào `main` (mục 8).
 - Pha 7 chỉ làm khi Q2 được duyệt (spec 8.5).
@@ -214,48 +215,65 @@ Mode `empty` cũng là trạng thái mà `ci-assert.mjs empty` kiểm. Các mode
 
 ### 2.6b Script cổng local `gate.sh` (ngoài repo, không commit)
 
-Dùng để chạy cổng pha 4 mà không cần worker hay CI. Đã kiểm trong phiên lập plan v1.2: `empty` và `seeded` đều exit 0; mode không hợp lệ exit 1 (`GATE FAIL`); không còn stub nào sau khi chạy.
+Đây là **kiểm bổ sung** cho pha 4 (không thay thế `integration.sh`, spec #78; xem mục 4, cổng pha 4). Không cần worker hay CI. Đã kiểm trên bản sao trong phiên v1.3 (ghi số đo ở mục 6.15): gate pass trên đầu ra mô phỏng, fail trên baseline, và fail đúng với mode không hợp lệ.
 
 ```bash
 #!/usr/bin/env bash
-# Cổng storefront local (không cần CI, không cần worker). Usage: gate.sh <empty|seeded>
+# Kiểm bổ sung cho pha 4 (không thay thế integration.sh, spec #78). Usage: gate.sh <empty|seeded|edge-long|...>
 set -u
-MODE="$1"
-ROOT="D:/static-shop-cms"
-STUB_PORT=8790
-D="D:/scratch"
+MODE="${1:?usage: gate.sh <mode>}"
+D="${WORKSPACE_SCRATCH:-D:/scratch}"
+ROOT="${REPO_ROOT:-D:/static-shop-cms}"
+PORT="${STUB_PORT:-8790}"
 
-# 1. Dọn stub cũ đang giữ cổng (taskkill cần PID của Windows).
-for p in $(netstat -ano | grep ":$STUB_PORT " | grep LISTENING | awk '{print $5}' | sort -u); do
-  taskkill //F //PID "$p" > /dev/null 2>&1 || true
-done
-sleep 1
+stop_stub() {
+  # Windows PID từ netstat (không dùng $! của MSYS).
+  for p in $(netstat -ano | grep ":$PORT " | grep LISTENING | awk '{print $5}' | sort -u); do
+    taskkill //F //PID "$p" > /dev/null 2>&1 || true
+  done
+}
 
-# 2. Chạy stub đúng mode (catalog-stub.mjs, nội dung ở mục 2.6).
+stop_stub
+
+# Chạy stub đúng mode, chờ tối đa 10 giây cho cổng mở và mode đúng.
 (cd "$D" && STUB_MODE="$MODE" node catalog-stub.mjs > "$D/stub-$MODE.log" 2>&1) &
-sleep 1
-
-# 3. Xác minh stub là mode cần (chống stub cũ).
-MODE_SEEN=$(curl -s -o /dev/null -D - -H "x-api-key: stub-key" "http://127.0.0.1:$STUB_PORT/api/build/catalog" | tr -d '\r' | awk -F': ' 'tolower($1)=="x-stub-mode"{print $2}')
-if [ "$MODE_SEEN" != "$MODE" ]; then
-  echo "GATE FAIL: stub trả mode '$MODE_SEEN', cần '$MODE'"; exit 1
+ready=0
+for _ in $(seq 1 20); do
+  seen=$(curl -s -o /dev/null -D - -H "x-api-key: stub-key" "http://127.0.0.1:$PORT/api/build/catalog" 2>/dev/null | tr -d '\r' | awk -F': ' 'tolower($1)=="x-stub-mode"{print $2}')
+  if [ "$seen" = "$MODE" ]; then ready=1; break; fi
+  sleep 0.5
+done
+if [ "$ready" -ne 1 ]; then
+  echo "GATE FAIL: stub không sẵn sàng với mode '$MODE' sau 10s"; stop_stub; exit 1
 fi
 
-# 4. Build storefront với cả ba biến. Các biến này ghi đè storefront/.env (Vite ưu tiên biến môi trường tiến trình).
 cd "$ROOT/storefront" && rm -rf dist
-WORKER_API_URL="http://127.0.0.1:$STUB_PORT" BUILD_API_KEY=stub-key SITE_URL=https://shop.example.test \
+WORKER_API_URL="http://127.0.0.1:$PORT" BUILD_API_KEY=stub-key SITE_URL=https://shop.example.test \
   npm run build > "$D/build-$MODE.log" 2>&1
 BCODE=$?
+stop_stub
 
-# 5. Dọn stub.
-for p in $(netstat -ano | grep ":$STUB_PORT " | grep LISTENING | awk '{print $5}' | sort -u); do
-  taskkill //F //PID "$p" > /dev/null 2>&1 || true
-done
+if [ "$BCODE" -ne 0 ]; then echo "GATE FAIL: build exit $BCODE"; tail -n 15 "$D/build-$MODE.log"; exit 1; fi
 
-echo "build exit=$BCODE"
-if [ "$BCODE" -ne 0 ]; then tail -n 15 "$D/build-$MODE.log"; exit 1; fi
-cd "$ROOT" && node scripts/ci-assert.mjs "$MODE" storefront/dist
-echo "assert exit=$?"
+# ci-assert chỉ nhận empty|seeded. Các mode khác chỉ build, không assert.
+case "$MODE" in
+  empty|seeded)
+    cd "$ROOT" && node scripts/ci-assert.mjs "$MODE" storefront/dist || { echo "GATE FAIL: ci-assert $MODE"; exit 1; }
+    ;;
+esac
+
+# Kiểm HTML bắt buộc (grep trên dist, không cần trình duyệt).
+cd "$ROOT/storefront/dist" || exit 1
+grep -q "classList.add('js')" index.html || { echo "GATE FAIL: thiếu cờ js trong dist/index.html"; exit 1; }
+if [ -f san-pham/ao-thun/index.html ]; then
+  grep -q 'class="page-product"' san-pham/ao-thun/index.html || { echo "GATE FAIL: thiếu page-product trên body (ao-thun)"; exit 1; }
+  n=$(grep -o 'class="cta-bar"' san-pham/ao-thun/index.html | wc -l)
+  [ "$n" -eq 1 ] || { echo "GATE FAIL: .cta-bar có $n lần (cần 1)"; exit 1; }
+fi
+if [ -f san-pham/ao-thun/index.html ]; then
+  grep -q 'role="status"' san-pham/ao-thun/index.html || { echo "GATE FAIL: toast thiếu role=status (trang chi tiết, toast chỉ có ở ShareButton)"; exit 1; }
+fi
+echo "GATE OK: $MODE"
 ```
 
 Ghi chú:
@@ -318,7 +336,7 @@ Các điểm dưới đây spec chưa quyết định đủ để thực thi. Đ
 | D14 | Spec nói "đường kẻ 2px dưới H2" nhưng không có CSS | `.section-card h2 { display: inline-block; padding-bottom: 6px; border-bottom: 2px solid var(--accent); }` | Đường kẻ bám theo độ rộng chữ |
 | D15 | Font serif áp cho đâu | `--font-serif` áp cho `.brand-link`, `.detail-title`, `.section-card h2`, `.hero-title` | Spec 4.4 nói "tiêu đề" và không liệt kê |
 | D16 | Thẻ Không gian sống có trường `image` tùy chọn | Trường `image` có trong type nhưng P0 không render, vì không có dữ liệu và không có kích thước khai báo (CLS) | YAGNI |
-| D17 | Chiều cao header ở 375px (khi có nav) | **Giữ sticky** theo spec #40. Không đặt ngưỡng cứng (140px cũ đã bỏ, không có căn cứ). Đo hai kịch bản: (A) nav một link (P0): **117px** đo được (nav xuống hàng riêng, không cùng hàng logo). (B) nav ba link (sau này): **155px** đo được. Ước tính ban đầu 152px và 114px không khớp đo thực tế: kịch bản "cùng hàng logo" không xảy ra với `.header-inner` hiện tại. Số đo dùng CSS nav thử nghiệm (`min-height` 44px); đo lại ở pha 4 với CSS thật | Đảo #40 là đổi ràng buộc, cần chủ sản phẩm ký spec (mục 3a) |
+| D17 | Chiều cao header ở 375px (khi có nav) | **Giữ sticky** theo spec #40. Không chặn cứng trong code. Đo hai kịch bản: (A) nav một link (P0): **117px** đo được (nav xuống hàng riêng, không cùng hàng logo). (B) nav ba link (sau này): **155px** đo được. Ước tính ban đầu 152px và 114px không khớp đo thực tế: kịch bản "cùng hàng logo" không xảy ra với `.header-inner` hiện tại. Số đo dùng CSS nav thử nghiệm (`min-height` 44px); đo lại ở pha 4 với CSS thật | Đảo #40 là đổi ràng buộc, cần chủ sản phẩm ký spec (mục 3a). Nếu đo sau pha 4 trên 130px, điều kiện merge (mục 8) |
 | D18 | Thanh CTA dùng font bao nhiêu | Giá trong `.cta-price` là 16px, weight 600, `--primary`. Dòng "Đang xem" 14px, `--muted-text`. Cả hai `nowrap` và ellipsis (spec #76) | Spec không nêu cỡ. Cỡ này làm chiều cao thanh CTA ≤ 120px (#59) |
 | D19 | Nút "Xóa bộ lọc" trong empty state | Class `btn-outline` | Nút phụ, không phải CTA chính |
 | D20 | Cùng một class cho hai select | Cả `#price-select` và `#sort-select` dùng class `.sort-select` (giữ class hiện có, không đổi tên) | Ít thay đổi nhất |
@@ -327,10 +345,11 @@ Các điểm dưới đây spec chưa quyết định đủ để thực thi. Đ
 | D23 | Link trong footer | `tel:` cho hotline. Zalo là link thường, không `target="_blank"` | Spec không nêu, giữ đơn giản |
 | D24 | H1 trang chủ | Hero render: H1 nằm trong `.hero`, nội dung là `hero.title`, nếu rỗng là `siteConfig.name`. Hero không render: H1 hiển thị, nội dung `siteConfig.name`, cỡ 28px, đặt đầu `#san-pham` (spec 6.1 mục 3, dòng 346). Luôn đúng một H1 | Khớp spec. Không dùng `sr-only` |
 | D25 | Catalog lỗi (spec #48) | Khi `/catalog.json` lỗi, script ẩn `.filter-bar`, `#khong-gian` và `.header-search`. `.header-search` là phần mở rộng so với spec #48 (ô tìm kiếm không làm gì nếu không có catalog). Wording #48 trong spec cần sửa khi chủ sản phẩm xác nhận (R16) | Không có điều khiển chết (cùng nguyên tắc #65) |
-| D26 | Spec 4.2 mục 3 ghi `*`, `body`, `[id] { scroll-margin-top }` | Chỉ áp `[id] { scroll-margin-top: var(--header-h); }`. `body` và `*` không phải đích neo | Đích neo luôn là phần tử có `id` |
 | D27 | Thanh CTA đặt trong cột thông tin | Đặt ngay sau khối chọn biến thể, trước `ShareButton`. Từ 768px là `position: static` trong cột (spec 6.2, dòng 484). Dưới 768px là `position: fixed`. `.detail-card` không có `transform`, `filter` hay `contain` (`global.css:255–263`), nên `fixed` vẫn bám viewport | Khớp spec 6.2. Lý do v1.0 ("grid làm mất fixed") là sai và đã bỏ |
 | D28 | Script không có `return` cấp module | `<script>` của Astro là module. `return` cấp module là lỗi TS1108 (đã kiểm bằng tsc strict, `D:/scratch/tscheck/a_toplevel_return.ts`). Logic của trang chủ nằm trong `init()`, gọi `init()` một lần, các điều kiện dùng `if` lồng. Spec 6.1 mục 5 và spec dòng 383 có `return` cấp module, plan không copy nguyên văn | Tránh lỗi cú pháp (điểm 1 của điều phối) |
 | D29 | Tagline | Render có điều kiện: `siteConfig.tagline` có giá trị thì hiện ngay dưới H1 trong `#san-pham`, ẩn khi rỗng (spec 5.2). P0 để trống nên không hiện | Thiếu trong v1.0, đã thêm ở bước 5.5 |
+| D30 | Cổng pha 4 là `integration.sh`, không phải `gate.sh` | Spec #78 và 8.5 mục 4 yêu cầu `integration.sh` (hai build `empty` và `seeded` qua `ci-assert`). v1.2 hạ nó thành "tùy chọn" và đặt `gate.sh` làm cổng chính: mâu thuẫn với spec, đã sửa | `gate.sh` không đi qua `wrangler`, D1, và restore drill, nên không thay thế được #78. Trạng thái "chưa đạt #78" ghi rõ cho đến khi CI `integration` xanh (mục 4, cổng pha 4) |
+| D26 | Selector `*`, `body`, `[id]` trong spec 4.2 mục 3 và 6.0 | Plan chỉ áp `[id] { scroll-margin-top }` (không `*` và không `body`). Spec 4.2 mục 3 và 6.0 mâu thuẫn về cách viết, kế hoạch chọn bản rút gọn. **Đề xuất sửa spec** (đưa vào đợt duyệt, mục 3a) | Chỉ đổi selector, không đổi hành vi (`scroll-margin-top` cho đích neo `[id]`) |
 
 ### 3a. Quyết định mặc định đang chờ chủ sản phẩm xác nhận
 
@@ -342,6 +361,7 @@ Các mục dưới đây được thực thi theo mặc định trong plan. Khô
 | D17 | Header **sticky** trên mobile, giữ theo spec #40 | Spec #40 đã loại phương án không sticky dưới 768px. Đảo #40 là đổi ràng buộc (spec 8.1). Hai kịch bản đo được: 117px (một link) và 155px (ba link), xem mục 3 | Nếu chủ sản phẩm muốn không sticky: sửa spec #40 trước, rồi sửa `.site-header` và `--header-h` trong `global.css`. Plan không tự đảo |
 | D24 | H1 hiện 28px khi không có hero | Khớp spec 6.1 mục 3 (dòng 346) | Đổi cỡ `.page-title` (bước 5.2) |
 | D25 | Ẩn `.header-search` khi catalog lỗi | Điều khiển chết nếu không ẩn. Đây là phần mở rộng so với spec #48 | Bỏ dòng ẩn `.header-search` trong `catch` (bước 5.6) và giữ spec #48 nguyên |
+| D26 | Selector trong spec 4.2 mục 3 và 6.0 không khớp (`*`, `body`, `[id]`) | Plan chỉ dùng `[id] { scroll-margin-top: var(--header-h) }` (không `*`, không `body`). Đề xuất sửa spec 4.2 cho khớp 6.0 | Sửa spec 4.2 khi duyệt, không đổi hành vi (đích neo là phần tử có `id`) |
 | #42 vs #65 (spec) | Mâu thuẫn trong spec: #42 đặt `<details open>` để không có JS vẫn thấy bộ lọc; #65 và spec 6.1 mục 5 ẩn `.filter-bar` khi không có JS (`html:not(.js) .filter-bar`), kéo theo `<details>` bị ẩn. Không thể đồng thời đúng | Plan theo **#65** (bước 4.11b): `.filter-bar` ẩn khi không có JS, không có điều khiển chết. `open` vẫn có trong HTML nhưng không có tác dụng khi `.filter-bar` ẩn | Đưa sửa **#42** vào đợt duyệt spec: hoặc bỏ "vẫn thấy bộ lọc" khỏi #42, hoặc đổi #65. Plan không tự sửa spec |
 | #73 (spec) | Giữ `mode: 'space'` và thẻ Không gian sống trong P0 | Mặc định v1.5 của spec | Hoãn sang P1: bỏ `livingSpaces` khỏi pha 5, giữ `filter.test.ts` |
 
@@ -849,11 +869,12 @@ Sau khi chạy `integration.sh` ở cổng pha 4 (mục 2.5), kiểm `storefront
 - Toast không còn `hidden` và có `role="status"` trong HTML tĩnh.
 - Footer không có dòng trống khi cấu hình liên hệ bị bỏ trống (kiểm ở mục 6, #9).
 
-**Cổng pha 4 (hai đường, phân biệt rõ):**
+**Cổng pha 4 (theo spec #78 và 8.5 mục 4):**
 
-- **Cổng chính (local, không cần CI, không cần worker):** stub `empty` và `seeded`. Script `D:/scratch/gate.sh` (nội dung ở mục 2.6b, đã kiểm: `empty` và `seeded` đều exit 0 với `ci-assert OK`, stub được dọn sau mỗi lần chạy, mode lạ bị từ chối exit 1). Các lệnh: `./gate.sh empty` rồi `./gate.sh seeded`. Đây là đường bắt buộc để pha 4 đóng được trên máy này.
-- **Cổng tùy chọn (đầy đủ, cần CI hoặc Git Bash chạy được worker):** `bash scripts/integration.sh` (`scripts/integration.sh:1–127`, chạy `wrangler dev` thật ở cổng `8787`, seed D1 thật). Chưa kiểm được trên Windows (R11). Chỉ chạy được đầy đủ trên CI, job `integration` (`.github/workflows/ci.yml:54–72`), sau khi chủ sản phẩm cho phép push. Đây là cổng đầy đủ nhất, không thay thế được cổng chính nhưng bổ sung thêm kiểm tra worker và restore drill.
-- Ghi kết quả: lệnh, exit code, và dòng `ci-assert OK: empty`, `ci-assert OK: seeded`.
+- **Cổng chính: `bash scripts/integration.sh`.** Spec #78 yêu cầu đúng cổng này: build `empty`, rồi seed D1 local và build `seeded`, rồi `node scripts/ci-assert.mjs <mode> storefront/dist` cho từng build (`scripts/integration.sh:109–121`). Script này chạy `wrangler dev` thật ở cổng `8787`. Đây là cổng bắt buộc của pha 4.
+- **Trạng thái trên máy này: chưa đạt #78.** Windows Git Bash chưa kiểm được (R11): `integration.sh` dùng `ps`, `awk`, `taskkill` và PID MSYS (`scripts/integration.sh:26–33`). Điều kiện đạt: job `integration` trên CI xanh (`.github/workflows/ci.yml:54–72`), hoặc chạy local thành công và ghi exit code. **Chưa đạt #78 cho đến khi một trong hai xảy ra. Bước đó phải hoàn tất trước khi merge `main`.** Pha 4 có thể làm và commit trên nhánh; không merge khi #78 chưa đạt.
+- **Kiểm bổ sung (không thay thế #78):** `D:/scratch/gate.sh` (mục 2.6b) chạy stub `empty` và `seeded` rồi `ci-assert`, và kiểm grep trên `dist/`: cờ `js` trong `<head>` của `index.html`, `class="page-product"` trên `body` của `ao-thun`, `.cta-bar` đúng một lần, `role="status"` trên toast của `ao-thun`. Đường này không cần worker, nên chạy được trên máy này. Nó không chứng minh được phần worker và restore drill của `integration.sh`.
+- Ghi kết quả: lệnh, exit code, và các dòng `ci-assert OK: empty`, `ci-assert OK: seeded`, `GATE OK`.
 
 ---
 
@@ -1448,7 +1469,7 @@ Sau khi build `dist` (cổng `integration.sh` hoặc stub ở mục 2.6), kiểm
 - `storefront/public/favicon.svg`
 - `storefront/src/styles/global.css` (rule thanh CTA, body.page-product)
 
-Nguồn đối chiếu: `[slug].astro` hiện 236 dòng. Frontmatter dòng 1–36. Markup gallery dòng 57–89. Khối giá và nút dòng 92–112. Biến thể dòng 114–137. Script dòng 166–234.
+Nguồn đối chiếu: `[slug].astro` hiện 235 dòng (`wc -l`, đã đo v1.3). Frontmatter dòng 1–36. Markup gallery dòng 57–89. Khối giá và nút dòng 92–112. Biến thể dòng 114–137. Script dòng 166–234.
 
 **Bước 6.1 (frontmatter).**
 - Thêm `import { siteConfig } from '../../site.config';` (sau dòng 4).
@@ -1457,7 +1478,7 @@ Nguồn đối chiếu: `[slug].astro` hiện 236 dòng. Frontmatter dòng 1–3
 - Thêm `const hasCta = Boolean(siteConfig.contact.hotlineTel || siteConfig.contact.zaloUrl);` (spec 6.2, #23).
 - Thêm `const hasVariants = product.variants.length > 0;`.
 
-**Bước 6.1b (truyền `pageClass`, thiếu trong v1.1).** Đã kiểm: `[slug].astro:38–44` là `<BaseLayout` không có prop `pageClass` (đọc file thật: `title`, `description`, `ogImage`, `ogType`, `canonicalPath`). Đo baseline trên `seeded`: `body` không có class và header `sticky` ở 375px (`/san-pham/ao-thun/`). Đo sau khi thêm class (bản sao có CSS `body.page-product .site-header { position: static }`): header `static`, cao 52px.
+**Bước 6.1b (truyền `pageClass`, thiếu trong v1.1).** Đo lại trong phiên v1.2 (và cần đo lại ở pha 6, đây là điều kiện chấp nhận). Đã kiểm: `[slug].astro:38–44` là `<BaseLayout` không có prop `pageClass` (đọc file thật: `title`, `description`, `ogImage`, `ogType`, `canonicalPath`). Đo baseline trên `seeded`: `body` không có class và header `sticky` ở 375px (`/san-pham/ao-thun/`). Đo sau khi thêm class (bản sao có CSS `body.page-product .site-header { position: static }`): header `static`, cao 52px.
 
 Thêm `pageClass="page-product"` vào `<BaseLayout` (sau `canonicalPath`, dòng 43). Kết quả: `<body class="page-product">`, và theo spec 6.0 `body.page-product .site-header { position: static; }` áp dụng. Hệ quả nếu thiếu: header sticky trên trang chi tiết (vi phạm spec #8 và #67), và `body.page-product { padding-bottom: var(--cta-h) }` không áp dụng, nên thanh CTA che nội dung cuối trang. Kiểm tiêu chí ở mục 6 (`getComputedStyle(header).position === 'static'`).
 
@@ -1521,7 +1542,7 @@ Ghi chú: hotline dùng `hotlineTel` (`+84386407120`), hiển thị số dùng `
 
 **Bước 6.8 (mô tả và specs).** Giữ nguyên dòng 143–164, chỉ đổi cỡ chữ ở CSS (pha 1). Mô tả `white-space: pre-line` (spec 6.2).
 
-**Bước 6.9 (script, thay toàn bộ `<script>` dòng 166–234 cũ).** Đã kiểm: khối TypeScript dưới đây biên dịch sạch dưới `tsc --strict` (`D:/scratch/v12/tsconfig.json`, `pages/handler.ts` là bản sao của khối này, xem mục 9), và đã chạy trong Chrome headless: chọn biến thể hết hàng đổi `.cta-price` và `#price-current` cùng giá, bật badge "Hết hàng", đổi nhãn Zalo sang "Hỏi khi có hàng"; chọn lại biến thể còn hàng khôi phục các giá trị đó. Trang không có biến thể chạy không lỗi (không có `.cta-context`, không có listener biến thể).
+**Bước 6.9 (script, thay toàn bộ `<script>` dòng 166–234 cũ).** Kiểm trong phiên v1.2, cần kiểm lại ở pha 6 sau khi sửa file thật: khối TypeScript dưới đây biên dịch sạch dưới `tsc --strict` (`D:/scratch/v12/tsconfig.json`, `pages/handler.ts` là bản sao của khối này, xem mục 9), và đã chạy trong Chrome headless: chọn biến thể hết hàng đổi `.cta-price` và `#price-current` cùng giá, bật badge "Hết hàng", đổi nhãn Zalo sang "Hỏi khi có hàng"; chọn lại biến thể còn hàng khôi phục các giá trị đó. Trang không có biến thể chạy không lỗi (không có `.cta-context`, không có listener biến thể).
 
 ```ts
 const detailCard = document.querySelector<HTMLElement>('.detail-card');
@@ -1616,12 +1637,9 @@ if (ctaBar) {
 
 Ghi chú về `isOos` và nhãn: đây là quy tắc của spec 6.2 ("Định nghĩa `isOos`"). Nhãn Zalo đổi theo `isOos`, không theo biến thể đơn lẻ. Mục `ctaContext.hidden` là kiểm rỗng cho dòng "Đang xem" khi không có biến thể (spec 6.2).
 
-**Bước 6.10 (CSS, thanh CTA và trang chi tiết).** Thêm vào `global.css`:
+**Bước 6.10 (CSS, thanh CTA).** Khối `body.page-product` đã nằm ở bước 4.11 (không lặp lại ở đây, điểm 6 của v1.3). Chỉ thêm `.cta-bar` vào `global.css`:
 
 ```css
-body.page-product .site-header { position: static; }
-body.page-product { --header-h: 0px; }
-
 .cta-bar {
   background: var(--surface);
   padding: 8px max(16px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
@@ -1702,7 +1720,7 @@ Ghi chú: `.cta-bar` dưới 768px có `padding` safe-area theo spec 4.4 và 6.2
 
 **Bước 6.11 (404.astro, dòng 9).** Đổi `class="share-btn"` thành `class="btn-primary"` (spec 6.3, #36). Không đổi nội dung chữ.
 
-**Bước 6.12 (placeholder-product.svg).** Thay màu theo spec 4.5. Bốn thay đổi, mỗi thay đổi là một chuỗi cần thay bằng `file_edit` hoặc sửa tay, không đổi viewBox hay hình dạng:
+**Bước 6.12 (placeholder-product.svg).** Thay màu theo spec 4.5. Năm thay đổi (điểm 10 của v1.3: bản v1.2 ghi "bốn" nhưng liệt kê năm), mỗi thay đổi là một chuỗi cần thay bằng `file_edit` hoặc sửa tay, không đổi viewBox hay hình dạng:
 - `<rect width="600" height="600" fill="#f1f5f9"/>` đổi `fill` thành `#E9E3D8`.
 - `<rect x="210" y="210" width="180" height="140" rx="16" fill="#cbd5e1"/>` đổi `fill` thành `#D8CDBA`.
 - `<circle cx="265" cy="260" r="18" fill="#f1f5f9"/>` đổi `fill` thành `#E9E3D8`.
@@ -1729,22 +1747,47 @@ Thêm, sau `integration.sh`, trên `dist/san-pham/ao-thun/index.html`:
 - Ảnh chính có `onerror` và có `width="840" height="840" fetchpriority="high" decoding="async"` theo thứ tự.
 - `.cta-bar` đúng một lần trong HTML.
 
-**Bước 6.15 (điều tra tràn ngang, bắt buộc trước khi đóng pha 6).** Yêu cầu tái hiện nguyên nhân trước khi sửa. Quy trình đã làm trong phiên lập plan v1.2:
+**Bước 6.15 (tràn ngang: tái hiện, xác định nguồn, sửa, kiểm chứng).** Thay cho kết luận cũ, chỉ dựa trên dữ liệu seed.
 
-1. **Tái hiện.** Đo `scrollWidth` ở 375px trên `/san-pham/ao-thun/`. Kết quả ban đầu 615px (`clientWidth` 360). Số này xuất hiện khi trang đo có phần tử `<pre id="probe">` do chính bộ đo chèn vào. Đo lặp 3 lần trên build `seeded` sạch (không chèn phần tử nào): `scrollWidth = clientWidth = 360`. Các trang `/`, `/san-pham/mu-luoi-trai/`, `/404.html` cũng không tràn (375 = 375).
-2. **Xác định phần tử.** Bằng `dist` không chỉnh sửa: `grep -c "<pre" storefront/dist/san-pham/ao-thun/index.html` là `0`. Không có phần tử nào trong trang sản phẩm có `right > clientWidth` khi đo trên build sạch. Không có khối lớn nào (`header`, `main`, `footer`) vượt viewport.
-3. **Đối chiếu CSS.** `.detail-card` là grid `1fr` dưới 768px (`global.css:260–261`); đo cột con: rộng 290px, `scrollWidth` 290 (không tràn). `.thumb-strip` có `overflow-x: auto` (`global.css:284`) và đo `scrollWidth` 290 = `clientWidth` 290. `.specs-table` đo 290 = 290. `.price-box`, `.variant-list`, `.card-title`, `.detail-title`: không phần tử nào trong trang vượt viewport trên build sạch.
-4. **Kết luận.** Với build sạch, trang chi tiết không tràn ở 375px. Số 615 là artifact của bộ đo (phần tử `<pre>` của trang đo), không phải lỗi storefront. Không có nguyên nhân gốc để sửa trong `storefront/src`.
-5. **Điều chưa chắc.** Bộ đo không chạy được ở 375px thật (Chrome headless giới hạn cửa sổ tối thiểu 500px, nên dùng iframe 375px). Kết luận này dựa trên iframe 375px, không phải thiết bị thật. Cần kiểm lại trên thiết bị thật hoặc DevTools device mode (mục 6, hạng mục "375px").
+**Phương pháp đo (bắt buộc, dùng ở mọi bước đo tràn):**
+- Đo bằng CDP `Emulation.setDeviceMetricsOverride` với `width=375`, `height=667`, `deviceScaleFactor=1`, `mobile=true` (script `D:/scratch/cdp.mjs`, cần Chrome với `--remote-debugging-port=9333`). **Không** đo bằng `--window-size`: Chrome headless giới hạn cửa sổ tối thiểu 500px (đo được `innerWidth=500` khi yêu cầu 375).
+- Đọc `innerWidth`, `documentElement.clientWidth`, `documentElement.scrollWidth`. Trang không tràn khi `scrollWidth <= clientWidth` và `innerWidth == clientWidth` (không có thanh cuộn).
+- **Đo trên build sạch.** Không chèn phần tử nào vào trang đo. Số liệu v1.2 (615px) là artifact: phần tử `<pre id="probe">` do bộ đo chèn vào.
+- **Đo `clientWidth` đúng.** Trên cửa sổ desktop, thanh cuộn 15px làm `clientWidth` = 360 thay vì 375. Số 360 ở các đo cũ là hệ quả của thanh cuộn, không phải lỗi trang. Đo ở `mobile=true` để `innerWidth = clientWidth = 375`.
 
-**Hành động khi thực thi:** chạy lại bước 1 và 2 sau pha 6 bằng build sạch. Nếu `scrollWidth > clientWidth` xuất hiện ở build sạch, dừng pha 6 và làm: liệt kê phần tử có `right > clientWidth`, đối chiếu CSS của phần tử đó, sửa nguyên nhân gốc trong `storefront/src` (một bước riêng), rồi chạy lại cổng. Không đóng pha 6 khi còn tràn trên build sạch.
+**Kết quả đo (phiên v1.3, bằng CDP ở 375px, không có thanh cuộn):**
 
-**Tiêu chí chấp nhận pha 6:**
+| Trang (build) | `innerWidth` | `clientWidth` | `scrollWidth` | Kết luận |
+|---|---|---|---|---|
+| `/` (seeded, baseline) | 375 | 375 | 375 | Không tràn |
+| `/san-pham/mu-luoi-trai/` (seeded, baseline) | 375 | 375 | 375 | Không tràn |
+| `/san-pham/ao-thun/` (seeded, baseline) | 375 | 375 | 375 | Không tràn |
+| `/san-pham/ten-dai-khong-khoang-trang/` (edge-long, baseline) | 950 | 375 | 950 | **Tràn 575px** |
+| Cùng trang, sau vá CSS (bước 6.16) | 375 | 375 | 375 | Không tràn |
+
+**Nguồn tràn đã xác định (bằng CDP, không suy đoán):**
+1. `.detail-card` dùng `grid-template-columns: 1fr` (`global.css:261`). `1fr` là `minmax(auto, 1fr)`, nên cột nở theo min-content của con. Đo: cột rộng **914.672px** trong card rộng 343px.
+2. Chuỗi 66 ký tự không khoảng trắng trong `h1.detail-title`, `.price-box`, `.share-widget` và `nav.breadcrumb > span` không có chỗ ngắt dòng. Đo breadcrumb: `span` rộng 510px, `white-space: normal`, `overflow-wrap: normal`.
+
+**Điều chưa kiểm:** chưa kiểm trên iPhone hay Android thật (Zalo in-app dùng WebView, có thể khác Chrome).
+
+**Bước 6.16 (sửa CSS gây tràn, thuộc pha 6 vì `.detail-card` và breadcrumb nằm ở trang chi tiết).** Sửa trong `storefront/src/styles/global.css`:
+
+1. `.detail-card` (`global.css:255–263`): `grid-template-columns: 1fr;` thành `grid-template-columns: minmax(0, 1fr);` (dùng cùng mẫu với `.product-grid`, `global.css:138`).
+2. Thêm `overflow-wrap: anywhere;` cho các selector sau (đây là phần chèn thêm, không thay đổi thuộc tính khác): `.detail-title` (`:308`), `.description-text` (`:436`), `.specs-table td` (`:422`), `.variant-btn` (`:363`), `.breadcrumb` (`:245`, thêm vào danh sách của reviewer vì đo thấy `span` tràn).
+
+Kiểm chứng đã làm trên bản sao của build (không sửa `storefront/src`): sau khi áp hai thay đổi trên, ca edge-long đo `scrollWidth = 375`, cột `.detail-card` 305px. Trước khi vá: 950 và 915px. Ghi chú: bản sao vá bằng cách nối rule vào cuối file CSS đã build, vì selector đã minify không khớp ổn định. Khi thực thi, sửa file nguồn rồi build lại.
+
+**Tiêu chí kiểm chứng bước 6.16:** sau build, đo CDP ở 375px trên `/san-pham/ten-dai-khong-khoang-trang/` (cần ca `edge-long` của stub, mục 2.6): `scrollWidth = clientWidth = 375`, và trên `/san-pham/ao-thun/` không đổi (vẫn 375).
+
+
 - Các lệnh grep ở 6.14 cho kết quả đúng.
-- Đo `.cta-bar` ở 375px trong DevTools (device mode, không fullscreen): chạy `document.querySelector('.cta-bar').offsetHeight` trong console, ghi số. Ngưỡng `≤ 120px` (#59). Nếu vượt, dừng và sửa padding hoặc cỡ chữ trước khi qua cổng.
+- Đo `.cta-bar` ở 375px, **điều kiện: `env(safe-area-inset-bottom) = 0`** (CDP `Emulation` hoặc DevTools không có safe-area). Ngưỡng `≤ 120px` (#59). Đo thật: **95px** (`position: fixed`, `safe-area = 0`, phiên v1.3, script `ctah2.mjs`). Ước tính 91px ở v1.2 là sai, số đo là 95px.
+- **Ngưỡng 120px không đạt trên iPhone có safe-area.** Giả lập safe-area 34px (cộng padding 34px vào đáy, đây là đúng công thức `calc(8px + env(...))` khi `env = 34px`): **129px**, vượt 120px. Trên iPhone thật, `env()` phụ thuộc thiết bị, nên đo trên máy thật (mục 6, hạng mục iPhone) là bắt buộc. Chưa kiểm được ở bước này.
+- Nếu đo `safe-area = 0` vượt 120px, dừng pha 6 và sửa padding hoặc cỡ chữ. Nếu chỉ vượt khi có safe-area, ghi kết quả và báo chủ sản phẩm (không chặn pha 6 nếu `safe-area = 0` đạt).
 - Chọn biến thể ở 375px: `#price-current` và `.cta-price` cùng giá; nhãn Zalo đổi giữa "Nhắn Zalo" và "Hỏi khi có hàng" theo `isOos`; `href` không đổi (#77).
 - `body` trên `/san-pham/ao-thun/` có class `page-product` (bước 6.1b), và `getComputedStyle(header).position === 'static'` (spec #8, #67).
-- Không tràn ngang trên build sạch: `scrollWidth <= clientWidth` ở 375px và 414px trên `/san-pham/ao-thun/` (bước 6.15).
+- Không tràn ngang trên build sạch ở 375px thật (CDP, `innerWidth = clientWidth = 375`): `scrollWidth <= clientWidth` trên `/san-pham/ao-thun/`, `/san-pham/mu-luoi-trai/`, `/`, và ca `/san-pham/ten-dai-khong-khoang-trang/` của stub `edge-long` (bước 6.15, 6.16). Đo ở 414px cùng cách (không bắt buộc, bổ sung).
 
 **Cổng pha 6:** cổng chung, cộng gate local (`./gate.sh empty` và `./gate.sh seeded`), cộng các tiêu chí kiểm tra trình duyệt của mục 6 (đo `scrollWidth`, `header` static, `.cta-bar` ≤ 120px). Cổng `integration.sh` là tùy chọn (mục 4, cổng pha 4).
 
@@ -1828,7 +1871,7 @@ Mỗi rủi ro có cách kiểm và cách xử lý nếu sai. "Chưa kiểm đư
 | R3 | Toast `role="status"` luôn trong DOM có được trình đọc màn hình đọc không (spec #57) | Kiểm tay NVDA (Windows) và VoiceOver (iOS, macOS), spec mục 9 | Chưa kiểm được ở bước này nếu không có thiết bị. Ghi rõ "chưa kiểm" |
 | R4 | `[hidden]` bị `display` của class khác ghi đè | Pha 1 có `[hidden] { display: none !important; }`. Kiểm `#empty-state` có `hidden` khi có sản phẩm trong `dist/index.html` | Nếu vẫn thấy: kiểm rule nào có `display` cao hơn trong DevTools |
 | R5 | `onerror` viết trong markup Astro có bị escape dấu `'` không | `grep -n "onerror" storefront/dist/san-pham/ao-thun/index.html`: chuỗi `this.onerror=null;this.src='/placeholder-product.svg'` phải nguyên vẹn | Nếu bị escape: dùng `addEventListener('error', ...)` trong `<script>` |
-| R6 | Chiều cao header ở 375px: đo 101px (không nav), 117px (một link, P0), 155px (ba link) | Ở 375px, trang chủ: `document.querySelector('.site-header').offsetHeight`. Đo ở trạng thái P0 (một link nav) sau pha 4 với CSS thật. Nếu lớn hơn 130px, dừng và báo chủ sản phẩm chọn (mục 3a, D17) | Không đặt ngưỡng cứng 140px. Quyết định chờ chủ sản phẩm |
+| R6 | Chiều cao header ở 375px: đo 101px (không nav), 117px (một link, P0), 155px (ba link) | Đo khi nội dung đầy đủ (P0, một link) sau pha 4 với CSS thật. **Không chặn cứng trong code.** Nếu đo trên 130px thì dừng pha 5, báo chủ sản phẩm quyết định trước khi merge `main` (không chặn pha 4). Đây là điều kiện merge, mục 8 | Không đặt ngưỡng cứng 140px, không dừng pha 4. Quyết định chờ chủ sản phẩm (mục 3a, D17) |
 | R7 | Ảnh hero PNG 1,4 MB (A6) làm LCP chậm | DevTools Performance, 375px, mạng chậm. Ghi số | Ghi nhận. Không nén, không resize trong plan này (A6, #66). Nén là việc riêng |
 | R8 | D25: ẩn `.header-search` khi catalog lỗi là phần mở rộng so với spec #48 | Chặn `/catalog.json`, tải lại, kiểm `.header-search` ẩn | Chủ sản phẩm có thể bác. Khi đó bỏ dòng ẩn trong `catch` (bước 5.6) và chấp nhận ô tìm kiếm không hoạt động khi catalog lỗi (ghi nhận là rủi ro UX) |
 | R9 | `ShareButton.astro:30` có hint `execCommand` deprecated (có sẵn) | `npm run check` vẫn 0 errors | Không gỡ trong plan này. Ghi hint còn |
@@ -1855,7 +1898,7 @@ Ba lệnh dùng nhiều trong DevTools console:
 
 | Hạng mục | Cách làm | Điều kiện đạt | Ghi chú thiết bị |
 |---|---|---|---|
-| 375px, trang chủ | DevTools device mode 375×667, `astro preview` với seeded | Không tràn ngang. `.cta-bar` đo được (ngưỡng mềm, xem ghi chú). Ghi chiều cao header (R6) | Ghi số, không đặt ngưỡng cứng cho header |
+| 375px, trang chủ | CDP `Emulation` 375×667 (mục 6.15), `astro preview` với seeded | Không tràn ngang (`scrollWidth <= clientWidth`, `innerWidth = clientWidth = 375`). Ghi chiều cao header (R6). Không có `.cta-bar` ở trang chủ | Ghi số. Không chặn cứng. Ngưỡng 130px (R6) là điều kiện merge, không phải điều kiện pha 4 |
 | 375px, trang chi tiết | `/san-pham/ao-thun/` | Không tràn ngang. Giá, dòng "Đang xem", hai nút 44px nằm gọn. `.cta-bar` ≤ 120px (#59) | Ngưỡng 120px là của spec, giữ nguyên |
 | 414px | Cùng cách, 414×896 | Không tràn ngang trên trang chủ, trang chi tiết có tên dài (nhập tên thử), 404, empty state | Spec mục 9 |
 | Desktop 1024px | Responsive 1024×768 | `#filter-details` `open`, `summary` ẩn, chip và hai select cùng hàng. Lưới **4 cột** sau pha 5 (hiện trạng baseline đo được **5 cột**, `global.css:149–151`) | Chrome và Safari (R2) |

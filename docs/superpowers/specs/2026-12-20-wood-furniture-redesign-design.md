@@ -53,7 +53,7 @@ Phương pháp: đọc mã nguồn và đối chiếu chuỗi bằng `sed`/`grep
 | 17 | Trang chi tiết có `onerror`, sticky CTA | ⚠ Chưa có. **Cả `ProductCard.astro:13` lẫn ảnh chính `san-pham/[slug].astro:59-68` đều không có `onerror`.** Không có thanh CTA đáy. Chỉ có `ShareButton` | `ProductCard.astro:13`, `san-pham/[slug].astro:59-68` |
 | 18 | Chưa có `hero-living-room.png` | Đúng. `storefront/public/` chỉ có `favicon.svg` và `placeholder-product.svg` | liệt kê thư mục |
 | 19 | Danh sách màu hard-code | Đúng và còn nhiều hơn bản nháp. Xem bảng 4.3 | `global.css` |
-| 20 | Xung đột với `engineering-hardening` | ⚠ **Đã merge một phần.** `0c436dc`, `eba98bc`, `d60a67e` đều là tổ tiên của `origin/main` và của `HEAD` (đã kiểm bằng `git merge-base --is-ancestor`). Thuộc tính ảnh có trên `ProductCard.astro:13` (`width`/`height`/`loading`/`decoding`, không có `fetchpriority`) và `san-pham/[slug].astro:60-68` (`width`/`height`/`fetchpriority`/`decoding`). Plan `docs/superpowers/plans/2026-12-19-engineering-hardening.md` có 88 dòng `- [ ]` (đo lại v1.5, #80), 0 `- [x]`. Xem 8.3 | `git merge-base`, plan, file tương ứng |
+| 20 | Xung đột với `engineering-hardening` | ⚠ **Đã merge một phần.** `0c436dc`, `eba98bc`, `d60a67e` đều là tổ tiên của `origin/main` và của `HEAD` (đã kiểm bằng `git merge-base --is-ancestor`). Thuộc tính ảnh có trên `ProductCard.astro:13` (`width`/`height`/`loading`/`decoding`, không có `fetchpriority`) và `san-pham/[slug].astro:60-68` (`width`/`height`/`fetchpriority`/`decoding`). Plan `docs/superpowers/plans/2026-12-19-engineering-hardening.md` có 87 dòng bước `- [ ]` và 88 lần khớp `- [ ]` (dòng 3 là câu hướng dẫn, #80), 0 `- [x]`. Xem 8.3 | `git merge-base`, plan, file tương ứng |
 | 21 | Favicon và placeholder dùng bảng màu cũ | Đúng. `favicon.svg` có fill `#ee4d2d`. `placeholder-product.svg` dùng slate | `storefront/public/*.svg` |
 | 22 | `defaultOgImage` là ảnh SVG | Đúng. Giá trị hiện tại là `'/placeholder-product.svg'`. Đổi sang raster khi ảnh hero được duyệt (quyết định #13, điều chỉnh ở #47) | `site.config.ts:12`, `BaseLayout.astro:18,31-34` |
 | 23 | `DECISIONS.md` N1–N8 là ràng buộc | Đúng. Thiết kế này tuân thủ N1, N2, N7, N8. N6 được xử lý ở quyết định #12 | `DECISIONS.md:22-29` |
@@ -647,7 +647,7 @@ Quyết định #1–#4 giữ từ bản nháp. Quyết định #5 trở đi đ�
 | #77 | (v1.5, điểm 1) Đồng bộ thanh CTA khi đổi biến thể: JS ghi cả `#price-current` và `.cta-price`, `.cta-context`, nhãn Zalo qua `data-cta-zalo`, `data-label-default`, `data-label-oos`; tên biến thể qua `data-variant-name` | Chỉ cập nhật giá, badge, ảnh (v1.4) | Dưới 768px hai vị trí giá cùng hiện, nếu không đồng bộ sẽ lệch. Nhãn Zalo phải đổi theo `isOos` |
 | #78 | (v1.5, điểm 3) Cổng pha 4 và mục 8.3 mục 3 chạy `scripts/integration.sh`, script tạo build `empty` rồi `seeded` và gọi `ci-assert.mjs` cho từng build | `npm run build` đơn lẻ kèm `ci-assert.mjs` (v1.4) | `ci-assert.mjs` nhận `<mode>` và `<distDir>` (dòng 6–11), và cần hai build khác trạng thái. `npm run build` một lần không tạo đủ |
 | #79 | (v1.5, điểm 6) `FilterItem.effectiveOutOfStock?: boolean`, chỉ là dữ liệu cho test N2, không tham gia lọc giá hay chế độ | Không khai báo trường (v1.4), test N2 dùng trường không tồn tại | Test N2 cần đầu vào có trường này. Quy tắc N2 không đẩy out-of-stock xuống cuối nên trường không ảnh hưởng sắp xếp |
-| #80 | (v1.5, điểm 7) Plan ghi 88 dòng `- [ ]`, 0 `- [x]`, kèm ghi chú: số này không phải bằng chứng trạng thái | Bỏ hẳn số đếm | Giữ số đo được để đối chiếu, nhưng không dựa vào nó. Đo ngày 20/12/2026: `- \[ \]` và `\[ \]` đều cho 88 dòng, nên không có dòng hướng dẫn nào khác khớp mẫu |
+| #80 | (v1.5, điểm 7) Plan có 87 dòng bước `- [ ]` (mẫu neo đầu dòng) và 88 lần khớp `- [ ]` (mẫu không neo; lần thứ 88 là dòng 3, câu hướng dẫn). 0 `- [x]` | Bỏ hẳn số đếm | Giữ số đo được để đối chiếu, nhưng không dựa vào nó để biết trạng thái. Đo ngày 20/12/2026 |
 
 ### 8.2. Kết quả review đã xử lý
 
@@ -725,7 +725,7 @@ Ngoài danh sách trên, v1.4 sửa thêm: (a) 4.1, 6.1 mục 3 và #20, #55 ghi
 | 4 | `.cta-price` và `.cta-context` cần `nowrap` | **Đúng.** Đã sửa 6.2 hàng 1, #76. Bổ sung `overflow: hidden` vì ellipsis một dòng cần cả hai |
 | 5 | Một nguồn cho ảnh hero; chốt `.jpg` hay `.png` | **Một phần đúng.** Hard-code `/hero-living-room.png` trong 6.1 mục 3 là đúng và đã sửa (#75). **Sai** ở chỗ `.jpg`: spec không có tên file `.jpg` nào cho ảnh hero (grep `jpg`/`jpeg` chỉ thấy ở A6, A10, §7 và các dòng #18, #66). Giữ `.png` theo #66 |
 | 6 | `FilterItem` thiếu `effectiveOutOfStock` | **Đúng.** Đã thêm vào interface và quy tắc 6.1 mục 5, #79 |
-| 7 | Đếm checkbox sai | **Đúng.** Đo lại: 88 dòng `- [ ]`, 0 `- [x]`. Spec v1.4 ghi 87 và giải thích "một lần trong dòng hướng dẫn", điều này không đúng (cả hai lệnh grep đều cho 88 dòng). Sửa thành 88 kèm ghi chú, §2 dòng 56, 8.3, #80 |
+| 7 | Đếm checkbox sai | **Một phần đúng.** Mẫu neo đầu dòng cho 87 dòng bước, đúng như v1.4 ghi. Mẫu không neo cho 88 vì dòng 3 của plan (câu hướng dẫn) chứa `- [ ]`. v1.5 ghi cả hai số (§2 dòng 20, 8.3, #80). Lời giải thích ban đầu của v1.5 ("cả hai mẫu đều cho 88 nên không có dòng khác khớp") là sai và đã sửa |
 | 8 | Hoãn `mode: 'space'` sang P1 | **Không đổi thiết kế.** Theo yêu cầu, giữ trong P0 và thêm #73 "Chờ xác nhận" với mặc định v1.5 |
 
 ### 8.3. Phần còn lại của plan `engineering-hardening`
@@ -735,7 +735,7 @@ Ngoài danh sách trên, v1.4 sửa thêm: (a) 4.1, 6.1 mục 3 và #20, #55 ghi
 - Artifact từ plan: `.github/workflows/ci.yml`, `.nvmrc`, `.gitattributes`, `.prettierrc.json` (cùng `.prettierignore`), `scripts/ci-assert.mjs`.
 - Thuộc tính ảnh trên `main`: `ProductCard.astro:13` (`width="400" height="400" loading="lazy" decoding="async"`), `san-pham/[slug].astro:60-68` (`width="840" height="840" fetchpriority="high" decoding="async"` và thumbnail `width="64"`).
 
-**Chưa xác minh:** plan `docs/superpowers/plans/2026-12-19-engineering-hardening.md` có 88 dòng `- [ ]` (đo lại v1.5, #80), 0 `- [x]`. Checkbox không đáng tin làm bằng chứng. Cần đối chiếu từng task với `git log` và file thực tế trước khi coi là xong.
+**Chưa xác minh:** plan `docs/superpowers/plans/2026-12-19-engineering-hardening.md` có 87 dòng bước `- [ ]` và 88 lần khớp `- [ ]` (dòng 3 là câu hướng dẫn, #80), 0 `- [x]`. Checkbox không đáng tin làm bằng chứng. Cần đối chiếu từng task với `git log` và file thực tế trước khi coi là xong.
 
 **Thứ tự triển khai:**
 1. **Không cần rebase** nếu `origin/main` vẫn ở `0398961` (merge-base của nhánh). Bước này là no-op hiện tại. Kiểm lại `origin/main` ngay trước khi merge, vì lịch sử remote từng bị viết lại (force-push ngày 19/12/2026). Nếu `origin/main` đã tiến, rebase lên nó.

@@ -757,6 +757,9 @@ html:not(.js) .header-search {
   body.page-product {
     padding-bottom: var(--cta-h);
   }
+  html:not(.js) body.page-product {
+    padding-bottom: calc(120px + env(safe-area-inset-bottom));
+  }
   .variant-btn {
     min-height: 44px;
   }

@@ -46,7 +46,7 @@ const navLinks = [
 ];
 ---
 
-<BaseLayout showSearch={true} canonicalPath="/" navLinks={navLinks}>
+<BaseLayout showSearch={hasProducts} canonicalPath="/" navLinks={navLinks}>
   {hasHero && (
     <section class={`hero${heroImage ? '' : ' hero--plain'}`} aria-labelledby="hero-title">
       {heroImage && (

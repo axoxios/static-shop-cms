@@ -50,7 +50,7 @@ export const siteConfig: SiteConfig = {
   description: 'Xưởng Gỗ Sơn Hải', // meta description tạm bằng tên shop, chờ Q1 để thay bằng mô tả thật
   logo: '/favicon.svg',
   favicon: '/favicon.svg',
-  defaultOgImage: '/placeholder-product.svg', // P0: SVG. Đổi sang '/hero-living-room.png' khi Q2 được duyệt (xem 5.4)
+  defaultOgImage: '/placeholder-product.svg', // P0: SVG. Đổi sang ảnh hero (chờ Q2) khi Q2 được duyệt (xem 5.4)
   locale: 'vi_VN',
   announcement: '', // để trống thì ẩn Announcement Bar
   contact: {
@@ -65,7 +65,7 @@ export const siteConfig: SiteConfig = {
     title: '', // để trống và image rỗng thì không render hero. H1 trang chủ là siteConfig.name (#56). Chủ shop cung cấp (Q1)
     subtitle: '', // để trống thì ẩn
     ctaLabel: '', // để trống thì ẩn nút CTA của hero
-    image: '', // P0 mặc định rỗng. Điền '/hero-living-room.png' sau khi Q2 được duyệt (xem 5.2)
+    image: '', // P0 mặc định rỗng. Điền ảnh hero (chờ Q2) sau khi Q2 được duyệt (xem 5.2)
     imageAlt: 'Phòng khách với sofa nhung, lò sưởi đá cẩm thạch và cửa sổ khung gỗ',
   },
   livingSpaces: [], // rỗng thì ẩn section và link nav #khong-gian (P0, xem 5.3)

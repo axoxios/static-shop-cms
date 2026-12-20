@@ -21,7 +21,7 @@ export interface FilterState {
   sort: SortKey;
 }
 
-/** Bỏ dấu tiếng Việt, đổi Đ thành d, chữ thường. Cùng logic với index.astro. */
+/** Bỏ dấu tiếng Việt, đổi Đ thành d, chữ thường. */
 export function normalizeVi(text: string): string {
   return text
     .normalize('NFD')

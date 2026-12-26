@@ -13,7 +13,7 @@
     "restore:drill": "node scripts/restore-drill.mjs"
   },
   "dependencies": {
-    "hono": "^5.0.3"
+    "hono": "^5.0.5"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "^1.13.0",
